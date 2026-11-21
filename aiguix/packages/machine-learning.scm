@@ -384,6 +384,61 @@ provides the common base and the @command{optimum-cli} command; backends such
 as OpenVINO are provided by separate packages that plug into it.")
     (license license:asl2.0)))
 
+(define-public python-peft
+  (package
+    (name "python-peft")
+    (version "0.22.0")
+    (source
+     (origin
+       (method git-fetch)
+       (uri (git-reference
+             (url "https://github.com/huggingface/peft")
+             (commit (string-append "v" version))))
+       (file-name (git-file-name name version))
+       (sha256
+        (base32 "0f3jicgny3i99nk01pjm3m3mi6rp010mqz9i784vv4jpciy3is8p"))))
+    (build-system pyproject-build-system)
+    (arguments
+     (list
+      #:test-flags
+      ;; Most test files load small models from the Hugging Face Hub, or
+      ;; import tests/testing_utils.py, which needs Datasets; neither
+      ;; works in the build environment (Datasets is not packaged).
+      ;; These test files build their models locally; AdaMSS needs
+      ;; scikit-learn.  The coverage options of pyproject.toml need
+      ;; pytest-cov.
+      '(list "--override-ini=addopts="
+             "tests/test_adamss_asa.py"
+             "tests/test_bdlora.py"
+             "tests/test_bufferdict.py"
+             "tests/test_deft.py"
+             "tests/test_loha.py"
+             "tests/test_mapping.py"
+             "tests/test_osf.py"
+             "tests/test_paca.py"
+             "tests/test_velora.py")))
+    (propagated-inputs (list python-accelerate
+                             python-huggingface-hub
+                             python-numpy
+                             python-packaging
+                             python-psutil
+                             python-pytorch
+                             python-pyyaml
+                             python-safetensors
+                             python-tqdm
+                             python-transformers))
+    (native-inputs (list python-pytest guix:python-scikit-learn
+                         python-setuptools))
+    (home-page "https://github.com/huggingface/peft")
+    (synopsis "Parameter-efficient fine-tuning of PyTorch models")
+    (description
+     "PEFT (Parameter-Efficient Fine-Tuning) adapts large pretrained models,
+such as those of Hugging Face Transformers, to new tasks by training only a
+small number of extra parameters, for example low-rank adapters (LoRA),
+instead of all weights of the model.  The adapters can be saved and loaded
+separately and merged into the base model.")
+    (license license:asl2.0)))
+
 (define-public python-pytorch
   (package
     (inherit guix:python-pytorch)
