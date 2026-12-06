@@ -30,12 +30,18 @@
   #:use-module (guix download)
   #:use-module (guix git-download)
   #:use-module ((guix licenses) #:prefix license:)
+  #:use-module (guix utils)
   #:use-module (guix build-system cargo)
   #:use-module (guix build-system copy)
   #:use-module (guix build-system pyproject)
   #:use-module (gnu packages check)
+  #:use-module (gnu packages cmake)
+  #:use-module ((gnu packages cpp) #:select (abseil-cpp))
+  #:use-module (gnu packages protobuf)
   #:use-module (gnu packages python-build)
   #:use-module (gnu packages python-check)
+  #:use-module ((gnu packages python-science)
+                #:select (python-scikit-build-core))
   #:use-module ((gnu packages python-web)
                 #:select (python-fastapi
                           python-openai
@@ -45,6 +51,99 @@
   #:use-module (gnu packages tls)
   #:use-module ((gnu packages machine-learning) #:prefix guix:)
   #:use-module (aiguix packages python-web))
+
+(define-public onnx
+  (package
+    (name "onnx")
+    (version "1.23.2")
+    (source
+     (origin
+       (method git-fetch)
+       (uri (git-reference
+             (url "https://github.com/onnx/onnx")
+             (commit (string-append "v" version))))
+       (file-name (git-file-name name version))
+       (sha256
+        (base32 "0nwabhnygiass3hrz0wqr9ndf2npqphv60v86zbb0h979y21d3z6"))
+       (patches (list (local-file "patches/onnx-shared-libraries.patch")))))
+    (build-system pyproject-build-system)
+    (arguments
+     (list
+      #:configure-flags
+      #~(list
+         ;; Guix builds protobuf as a shared library only.
+         (cons "cmake.define.ONNX_USE_PROTOBUF_SHARED_LIBS" "ON")
+         ;; See the patch: one libonnx_proto.so for all users.
+         (cons "cmake.define.BUILD_SHARED_LIBS" "ON")
+         ;; The Python module finds libonnx.so here.
+         (cons "cmake.define.CMAKE_INSTALL_RPATH"
+               (string-append #$output "/lib")))
+      #:test-flags
+      #~(list "--numprocesses"
+              (number->string (parallel-job-count))
+              ;; test_ops_tested checks which operators the other tests
+              ;; of its file have seen, so a file must run in one process.
+              "--dist"
+              "loadfile"
+              "tests")
+      #:phases
+      #~(modify-phases %standard-phases
+          (add-after 'unpack 'skip-model-downloads
+            (lambda _
+              ;; Some backend tests download models; skip them instead.
+              (substitute* "onnx/backend/test/runner/__init__.py"
+                (("urlretrieve\\(model_test\\.url, filename\\)")
+                 "raise unittest.SkipTest(\"no network access\")"))))
+          (add-after 'install 'install-libraries
+            (lambda _
+              ;; The wheel only holds the Python module.  Also install the
+              ;; C++ libraries, their headers and the CMake package files,
+              ;; which OpenVINO and ONNX Runtime look for: turn on their
+              ;; installation in the existing build tree.
+              (invoke "cmake"
+                      "-S"
+                      "."
+                      "-B"
+                      ".setuptools-cmake-build"
+                      "-DONNX_INSTALL=ON"
+                      "-DCMAKE_INSTALL_LIBDIR=lib"
+                      (string-append "-DCMAKE_INSTALL_PREFIX="
+                                     #$output))
+              (invoke "cmake" "--build" ".setuptools-cmake-build")
+              (invoke "cmake" "--install" ".setuptools-cmake-build")
+              ;; The Python module is already in site-packages.
+              (delete-file-recursively (string-append #$output "/onnx"))
+              ;; Headers are installed by pattern, which leaves the
+              ;; directories without headers behind empty.
+              (invoke "find"
+                      (string-append #$output "/include")
+                      "-type"
+                      "d"
+                      "-empty"
+                      "-delete")))
+          (add-before 'check 'set-home
+            (lambda _
+              (setenv "HOME"
+                      (getcwd)))))))
+    (native-inputs (list cmake-minimal
+                         python-nanobind
+                         python-parameterized
+                         python-pillow
+                         python-pytest
+                         python-pytest-xdist
+                         python-scikit-build-core))
+    (inputs (list abseil-cpp protobuf-6))
+    (propagated-inputs (list guix:python-ml-dtypes python-numpy
+                             python-protobuf-6 python-typing-extensions))
+    (home-page "https://onnx.ai/")
+    (synopsis "Open Neural Network Exchange")
+    (description
+     "@acronym{ONNX, Open Neural Network Exchange} is a format for AI models,
+both deep learning and traditional @acronym{ML, machine learning}.  It defines
+an extensible computation graph model, as well as definitions of built-in
+operators and standard data types.  This package provides the Python module
+and the C++ libraries.")
+    (license license:asl2.0)))
 
 (define-public python-accelerate
   (package

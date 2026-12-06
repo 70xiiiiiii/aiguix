@@ -1,0 +1,54 @@
+Build ONNX as shared libraries that the Python module links to.
+
+The descriptors of the ONNX protocol buffers may be registered only once in
+the shared libprotobuf of Guix; a second registration aborts the process.  So
+all users in one process, such as the Python module and the ONNX frontend of
+OpenVINO, must share one libonnx_proto.so:
+
+- libonnx links to libonnx_proto instead of carrying its objects as well;
+- libonnx exports all its symbols, as the Python module uses some beyond the
+  public API;
+- the Python module links to libonnx instead of embedding the static archive,
+  which upstream otherwise requires.
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 6f1d5694..d1abcee0 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -561,21 +561,13 @@ add_dependencies(onnx_proto onnx_proto_headers)
+ 
+ # Core library. Hand-written sources come from target_sources(onnx ...) in the
+ # subdirectories; the protobuf objects are pulled in from onnx_proto.
+-add_library(onnx $<TARGET_OBJECTS:onnx_proto>)
++add_library(onnx)
++target_link_libraries(onnx PUBLIC onnx_proto)
+ add_subdirectory(onnx)
+ add_dependencies(onnx onnx_proto)
+-set_target_properties(onnx PROPERTIES CXX_VISIBILITY_PRESET hidden)
+ add_onnx_global_defines(onnx)
+ 
+ if(ONNX_BUILD_PYTHON)
+-  if(BUILD_SHARED_LIBS)
+-    # The extension links ONNX internals not on the public ONNX_API surface,
+-    # which a hidden-visibility shared libonnx does not export. The wheel always
+-    # builds onnx statically; a shared libonnx is for C++ use only.
+-    message(FATAL_ERROR
+-      "ONNX_BUILD_PYTHON=ON requires a static onnx; do not combine it with "
+-      "BUILD_SHARED_LIBS=ON. Use ONNX_BUILD_PYTHON=OFF to build a shared libonnx.")
+-  endif()
+   # find system nanobind
+   if(NOT DEFINED nanobind_DIR OR "${nanobind_DIR}" STREQUAL "")
+     execute_process(
+@@ -612,11 +604,7 @@ if(ONNX_BUILD_PYTHON)
+     onnx_cpp2py_export
+     NB_STATIC NB_DOMAIN onnx STABLE_ABI FREE_THREADED LTO
+     "${ONNX_ROOT}/onnx/cpp2py_export.cc")
+-  # Force-load the whole (static) archive so the operator schemas' static
+-  # initializers are not dropped as apparently-unused. $<LINK_LIBRARY:WHOLE_ARCHIVE,...>
+-  # is the portable --whole-archive / -force_load / /WHOLEARCHIVE spelling.
+-  target_link_libraries(onnx_cpp2py_export PRIVATE
+-    $<LINK_LIBRARY:WHOLE_ARCHIVE,onnx>)
++  target_link_libraries(onnx_cpp2py_export PRIVATE onnx)
+ endif()
+ 
+ add_onnx_compile_options(onnx_proto)
