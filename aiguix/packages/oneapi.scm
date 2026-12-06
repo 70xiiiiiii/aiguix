@@ -260,8 +260,6 @@ and the NPU compiler are built against them.")
          ;; onetbb is built without hwloc, so there is no TBBBind
          ;; library; do not download a prebuilt static one.
          "-DENABLE_TBBBIND_2_5=OFF"
-         ;; The ONNX frontend needs onnx >= 1.22, which Guix lacks.
-         "-DENABLE_OV_ONNX_FRONTEND=OFF"
          ;; The JAX frontend is only installed with the Python
          ;; bindings, but openvino.pc would list it anyway.
          "-DENABLE_OV_JAX_FRONTEND=OFF"
@@ -392,6 +390,7 @@ and the NPU compiler are built against them.")
                   libva
                   liburing
                   nlohmann-json
+                  onnx
                   opencl-clhpp
                   opencl-headers
                   opencl-icd-loader
