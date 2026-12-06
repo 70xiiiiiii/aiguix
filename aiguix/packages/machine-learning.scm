@@ -194,6 +194,79 @@ and the C++ libraries.")
 registration disabled, for linking into ONNX Runtime.  It should not be used
 standalone.")))
 
+(define-public onnx-optimizer
+  (package
+    (name "onnx-optimizer")
+    (version "0.4.2")
+    (source
+     (origin
+       (method git-fetch)
+       (uri (git-reference
+             (url "https://github.com/onnx/optimizer")
+             (commit (string-append "v" version))))
+       (file-name (git-file-name name version))
+       (sha256
+        (base32 "1srlh5imrsg3w0wn56jkm7g77ci8wbf06fim52s6mq68v15x26jk"))
+       (patches (list (local-file
+                       "patches/onnx-optimizer-system-libraries.patch")))
+       (modules '((guix build utils)))
+       ;; The bundled ONNX, protobuf and nanobind.
+       (snippet
+        '(delete-file-recursively "third_party"))))
+    (build-system pyproject-build-system)
+    (arguments
+     (list
+      #:test-flags
+      #~(list "--numprocesses"
+              (number->string (parallel-job-count)))
+      #:phases
+      #~(modify-phases %standard-phases
+          (add-before 'build 'pass-cmake-arguments
+            (lambda _
+              ;; setup.py passes these to CMake.  Shared libraries, as
+              ;; PyTorch links libonnx_optimizer.so.  setup.py copies the
+              ;; Python module from the build tree, so build it with the
+              ;; RUNPATH that finds the library once installed.
+              (setenv "CMAKE_ARGS"
+                      (string-append
+                       "-DBUILD_SHARED_LIBS=ON"
+                       " -DCMAKE_INSTALL_PREFIX=" #$output
+                       " -DCMAKE_INSTALL_LIBDIR=lib"
+                       " -DCMAKE_INSTALL_RPATH=" #$output "/lib"
+                       " -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON"))))
+          (add-after 'install 'install-libraries
+            (lambda _
+              ;; The wheel only holds the Python module.  Also install the
+              ;; C++ libraries, their headers and the CMake package files
+              ;; from the build tree of setup.py.
+              (invoke "cmake" "--install"
+                      (car (find-files "." "^\\.setuptools-cmake-build"
+                                       #:directories? #t)))
+              ;; Headers are installed by pattern, which leaves the
+              ;; directories without headers behind empty.
+              (invoke "find"
+                      (string-append #$output "/include")
+                      "-type"
+                      "d"
+                      "-empty"
+                      "-delete"))))))
+    (native-inputs (list cmake-minimal python-nanobind python-pytest
+                         python-pytest-xdist python-setuptools))
+    (inputs (list abseil-cpp protobuf-6))
+    (propagated-inputs (list onnx python-numpy))
+    (home-page "https://github.com/onnx/optimizer")
+    (synopsis "Library to optimize ONNX models")
+    (description
+     "This package provides a C++ and Python library for performing arbitrary
+optimizations on ONNX models, as well as a growing list of prepackaged
+optimization passes.
+
+Not all possible optimizations can be directly implemented on ONNX graphs---
+some will need additional backend-specific information---but many can, and the
+aim is to provide all such passes along with ONNX so that they can be re-used
+with a single function call.")
+    (license license:asl2.0)))
+
 (define-public python-accelerate
   (package
     (name "python-accelerate")

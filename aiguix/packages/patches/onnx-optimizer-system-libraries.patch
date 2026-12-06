@@ -1,0 +1,78 @@
+Build against the ONNX, protobuf and nanobind of the system instead of
+the bundled copies.  The Python module links the shared libonnx, so the
+ONNX descriptors are registered only once in the shared libprotobuf, even
+when the Python module of ONNX is loaded too.
+
+The removed Utils.cmake of ONNX only provides a helper for MSVC.
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 710288a..ff61aee 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -16,23 +16,15 @@ include(cmake/utils.cmake)
+ 
+ # For integration with onnxruntime_webassembly etc.
+ if (NOT DEFINED ONNX_TARGET_NAME)
+-  set(ONNX_TARGET_NAME onnx)
++  set(ONNX_TARGET_NAME ONNX::onnx)
+ endif()
+ 
+ if(DEFINED BUILD_ONNX_PYTHON AND NOT DEFINED ONNX_BUILD_PYTHON)
+   set(ONNX_BUILD_PYTHON ${BUILD_ONNX_PYTHON})
+ endif()
+ 
+-option(ONNX_OPT_USE_SYSTEM_PROTOBUF "" OFF)
+-if(NOT ONNX_OPT_USE_SYSTEM_PROTOBUF)
+-  option(protobuf_BUILD_TESTS "" OFF)
+-  option(protobuf_MSVC_STATIC_RUNTIME "" ${ONNX_USE_MSVC_STATIC_RUNTIME})
+-  add_subdirectory_if_no_target(${PROJECT_SOURCE_DIR}/third_party/protobuf libprotobuf)
+-endif()
+-
+-
+-set(ONNX_ROOT ${PROJECT_SOURCE_DIR}/third_party/onnx)
+-add_subdirectory_if_no_target(${ONNX_ROOT} ${ONNX_TARGET_NAME})
++find_package(Protobuf CONFIG REQUIRED)
++find_package(ONNX CONFIG REQUIRED)
+ 
+ file(READ "${PROJECT_SOURCE_DIR}/VERSION_NUMBER" ONNX_OPTIMIZER_VERSION)
+ string(STRIP "${ONNX_OPTIMIZER_VERSION}" ONNX_OPTIMIZER_VERSION)
+@@ -71,7 +63,10 @@ if(ONNX_BUILD_PYTHON)
+     Python 3
+     REQUIRED COMPONENTS Interpreter Development.Module
+     OPTIONAL_COMPONENTS Development.SABIModule)
+-  add_subdirectory(third_party/nanobind EXCLUDE_FROM_ALL)
++  execute_process(
++    COMMAND "${Python_EXECUTABLE}" -m nanobind --cmake_dir
++    OUTPUT_VARIABLE nanobind_ROOT OUTPUT_STRIP_TRAILING_WHITESPACE)
++  find_package(nanobind CONFIG REQUIRED)
+   nanobind_add_module(onnx_opt_cpp2py_export "onnxoptimizer/cpp2py_export.cc" STABLE_ABI)
+   target_link_libraries(onnx_opt_cpp2py_export PRIVATE onnx_optimizer)
+ endif()
+diff --git a/cmake/utils.cmake b/cmake/utils.cmake
+index 075f55f..52fb179 100644
+--- a/cmake/utils.cmake
++++ b/cmake/utils.cmake
+@@ -2,8 +2,6 @@
+ #
+ # SPDX-License-Identifier: Apache-2.0
+ 
+-include(${PROJECT_SOURCE_DIR}/third_party/onnx/cmake/Utils.cmake)
+-
+ # Poor man's FetchContent
+ function(add_subdirectory_if_no_target dir target)
+   if (NOT TARGET ${target})
+@@ -13,14 +11,8 @@ endfunction()
+ 
+ function(onnxopt_add_library)
+   add_library(${ARGV})
+-  if (MSVC)
+-    add_msvc_runtime_flag(${ARGV0})
+-  endif()
+ endfunction()
+ 
+ function(onnxopt_add_executable)
+   add_executable(${ARGV})
+-  if (MSVC)
+-    add_msvc_runtime_flag(${ARGV0})
+-  endif()
+ endfunction()
