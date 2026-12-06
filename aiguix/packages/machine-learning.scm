@@ -371,7 +371,7 @@ which libraries such as Transformers use for quantized models.")
                                 "loaded_modules.add("
                                 "register_file.stem)\n"))))))))
     (propagated-inputs (list python-huggingface-hub python-numpy
-                             python-packaging guix:python-pytorch
+                             python-packaging python-pytorch
                              python-transformers))
     (native-inputs (list python-parameterized python-pytest
                          python-setuptools))
