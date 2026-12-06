@@ -32,12 +32,15 @@
   #:use-module ((guix licenses) #:prefix license:)
   #:use-module (guix utils)
   #:use-module (guix build-system cargo)
+  #:use-module (guix build-system cmake)
   #:use-module (guix build-system copy)
   #:use-module (guix build-system pyproject)
   #:use-module (gnu packages check)
   #:use-module (gnu packages cmake)
   #:use-module ((gnu packages cpp) #:select (abseil-cpp))
-  #:use-module (gnu packages protobuf)
+  #:use-module ((gnu packages protobuf)
+                #:hide (protobuf-static-for-onnxruntime))
+  #:use-module ((gnu packages python) #:select (python-minimal-wrapper))
   #:use-module (gnu packages python-build)
   #:use-module (gnu packages python-check)
   #:use-module ((gnu packages python-science)
@@ -50,6 +53,7 @@
   #:use-module (gnu packages python-xyz)
   #:use-module (gnu packages tls)
   #:use-module ((gnu packages machine-learning) #:prefix guix:)
+  #:use-module (aiguix packages protobuf)
   #:use-module (aiguix packages python-web))
 
 (define-public onnx
@@ -144,6 +148,51 @@ an extensible computation graph model, as well as definitions of built-in
 operators and standard data types.  This package provides the Python module
 and the C++ libraries.")
     (license license:asl2.0)))
+
+(define-public onnx-for-onnxruntime
+  (package
+    (inherit onnx)
+    (name "onnx-for-onnxruntime")
+    (source
+     (origin
+       (inherit (package-source onnx))
+       ;; The patch of ONNX Runtime for ONNX 1.23.2, which its build would
+       ;; apply to the downloaded ONNX; among others, it adds the
+       ;; documentation strings for SpaceToDepth and DepthToSpace 28.
+       (patches
+        (list
+         (origin
+           (method url-fetch)
+           (uri (string-append
+                 "https://raw.githubusercontent.com/microsoft/"
+                 "onnxruntime/988cc07aed84347a7d9b94583d15c099e6407fb7/"
+                 "cmake/patches/onnx/onnx.patch"))
+           (file-name "onnx-for-onnxruntime.patch")
+           (sha256
+            (base32
+             "08frz7s4mchm4f8ljx71sw70jjqm15kjq1s0vjvp9sjvp3avmm5p")))))))
+    ;; Only the static C++ libraries; the Python module comes from onnx.
+    (build-system cmake-build-system)
+    (arguments
+     (list
+      #:tests? #f                       ;they need the schema registration
+      #:configure-flags
+      #~(list "-DBUILD_SHARED_LIBS=OFF"
+              "-DONNX_USE_PROTOBUF_SHARED_LIBS=OFF"
+              ;; ONNX Runtime registers the schemas itself.  See
+              ;; <https://onnxruntime.ai/docs/build/dependencies.html>.
+              "-DONNX_DISABLE_STATIC_REGISTRATION=ON"
+              "-DONNX_BUILD_TESTS=OFF"
+              "-DONNX_ML=ON"
+              "-DONNX_USE_LITE_PROTO=OFF"
+              "-DONNX_BUILD_PYTHON=OFF")))
+    (native-inputs (list python-minimal-wrapper))
+    (inputs (list abseil-cpp protobuf-static-for-onnxruntime))
+    (propagated-inputs '())
+    (description
+     "This variant of ONNX is built as static C++ libraries with schema
+registration disabled, for linking into ONNX Runtime.  It should not be used
+standalone.")))
 
 (define-public python-accelerate
   (package
