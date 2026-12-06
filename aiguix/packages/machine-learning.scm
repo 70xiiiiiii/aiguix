@@ -46,7 +46,7 @@
   #:use-module ((gnu packages python-science)
                 #:select (python-scikit-build-core))
   #:use-module ((gnu packages python-web)
-                #:select (python-fastapi
+                #:select (python-fastapi-minimal
                           python-openai
                           python-starlette
                           python-uvicorn))
@@ -522,13 +522,15 @@ separately and merged into the base model.")
                   ;; Requires network access
                   "--ignore=tests/test_executorch.py")))
     (propagated-inputs
-     (list python-fastapi               ;the CLI needs the "serving" extras
+     ;; The "serving" extras of the CLI need plain fastapi, not
+     ;; fastapi[standard], which brings in protobuf 3 by phonenumbers.
+     (list python-fastapi-minimal
            python-huggingface-hub
            python-numpy
            python-openai
            python-packaging
            python-pydantic
-           guix:python-pytorch
+           python-pytorch
            python-pyyaml
            python-regex
            python-rich
@@ -543,7 +545,7 @@ separately and merged into the base model.")
            python-pytest
            python-pytest-asyncio
            python-setuptools
-           guix:python-torchvision))))
+           python-torchvision))))
 
 (define-public safetensors-h
   (let ((commit "13c3e315bb99c3c631c56f1540cb810ba81cd461")
