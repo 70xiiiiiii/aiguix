@@ -311,7 +311,7 @@ with a single function call.")
                              python-numpy
                              python-packaging
                              python-psutil
-                             guix:python-pytorch
+                             python-pytorch
                              python-pyyaml
                              python-safetensors))
     (native-inputs (list openssl ;for torch.compile in the tests
@@ -319,7 +319,7 @@ with a single function call.")
                          python-pytest
                          python-pytest-order
                          python-setuptools
-                         guix:python-torchvision
+                         python-torchvision
                          python-transformers))
     (home-page "https://github.com/huggingface/accelerate")
     (synopsis "Run PyTorch training on any device configuration")
