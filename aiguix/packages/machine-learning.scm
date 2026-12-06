@@ -430,6 +430,14 @@ as OpenVINO are provided by separate packages that plug into it.")
     (inputs (cargo-inputs 'python-safetensors
                           #:module '(aiguix packages rust-crates)))))
 
+(define-public python-torchvision
+  (package
+    (inherit guix:python-torchvision)
+    ;; The python-pytorch of this channel.
+    (propagated-inputs (modify-inputs (package-propagated-inputs
+                                       guix:python-torchvision)
+                         (replace "python-pytorch" python-pytorch)))))
+
 (define-public python-transformers
   (package
     (inherit guix:python-transformers)

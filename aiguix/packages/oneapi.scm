@@ -52,7 +52,6 @@
   #:use-module (gnu packages logging)
   #:use-module ((gnu packages machine-learning)
                 #:select (python-scikit-learn
-                          python-torchvision
                           sentencepiece
                           tensorflow-lite))
   #:use-module (gnu packages mpi)
