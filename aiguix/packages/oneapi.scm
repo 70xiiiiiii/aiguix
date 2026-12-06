@@ -51,8 +51,7 @@
   #:use-module (gnu packages llvm)
   #:use-module (gnu packages logging)
   #:use-module ((gnu packages machine-learning)
-                #:select (python-pytorch
-                          python-scikit-learn
+                #:select (python-scikit-learn
                           python-torchvision
                           sentencepiece
                           tensorflow-lite))

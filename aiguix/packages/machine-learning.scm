@@ -384,6 +384,20 @@ provides the common base and the @command{optimum-cli} command; backends such
 as OpenVINO are provided by separate packages that plug into it.")
     (license license:asl2.0)))
 
+(define-public python-pytorch
+  (package
+    (inherit guix:python-pytorch)
+    ;; The ONNX of this channel, and the protobuf it is built with: one
+    ;; libprotobuf and one set of ONNX descriptors in a process.
+    (inputs (modify-inputs (package-inputs guix:python-pytorch)
+              (replace "protobuf" protobuf-6)
+              ;; The CMake package of protobuf 6 refers to Abseil.
+              (prepend abseil-cpp)))
+    (propagated-inputs (modify-inputs (package-propagated-inputs
+                                       guix:python-pytorch)
+                         (replace "onnx" onnx)
+                         (replace "onnx-optimizer" onnx-optimizer)))))
+
 (define-public python-safetensors
   (package
     (inherit guix:python-safetensors)
