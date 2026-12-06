@@ -1687,8 +1687,27 @@ ONNX.")
                         (string-append "import openvino;"
                                        "print(openvino.get_version());"
                                        "openvino.Core();"
-                                       "openvino.convert_model"))))))))
-    (native-inputs (list pybind11 (list openvino "developer")))
+                                       "openvino.convert_model"))
+                ;; Read a model with the ONNX frontend and run it, with the
+                ;; Python module of ONNX loaded in the same process: both
+                ;; register the ONNX protobuf descriptors, which must
+                ;; happen only once.
+                (invoke "python3" "-c"
+                        (string-append
+                         "import numpy as np, onnx, openvino as ov;"
+                         "from onnx import helper as h, TensorProto as T;"
+                         "v = lambda n: h.make_tensor_value_info"
+                         "(n, T.FLOAT, [2]);"
+                         "n = h.make_node('Relu', ['x'], ['y']);"
+                         "g = h.make_graph([n], 'g', [v('x')], [v('y')]);"
+                         "onnx.save(h.make_model(g, ir_version=8,"
+                         " opset_imports=[h.make_opsetid('', 13)]),"
+                         " 'relu.onnx');"
+                         "m = ov.Core().compile_model('relu.onnx', 'CPU');"
+                         "y = m(np.array([-1, 2], np.float32))[0];"
+                         "assert list(y) == [0, 2], y"))))))))
+    ;; onnx is for the check only.
+    (native-inputs (list onnx pybind11 (list openvino "developer")))
     ;; The developer package of openvino links to ittapi and pugixml.
     (inputs (list ittapi openvino pugixml python))
     ;; The module imports numpy, for example to convert tensors.
