@@ -1264,13 +1264,7 @@ decoding, including DFlash, and comes with C++ and Python APIs.")
          ;; built from the source of the sentencepiece package.
          (string-append "-DFETCHCONTENT_SOURCE_DIR_SENTENCEPIECE="
                         #$(package-source sentencepiece))
-         "-DFETCHCONTENT_FULLY_DISCONNECTED=ON"
-         ;; Conversion extensions for the ONNX frontend are registered
-         ;; unconditionally; their header-only definitions are taken from
-         ;; the OpenVINO source, as openvino is built without that frontend.
-         (string-append "-DCMAKE_CXX_FLAGS=-I"
-                        #$(package-source openvino)
-                        "/src/frontends/onnx/frontend/include"))
+         "-DFETCHCONTENT_FULLY_DISCONNECTED=ON")
       #:phases
       #~(modify-phases %standard-phases
           (add-after 'unpack 'use-system-pcre2
