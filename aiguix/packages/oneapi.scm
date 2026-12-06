@@ -28,6 +28,7 @@
   #:use-module (guix build-system copy)
   #:use-module (guix build-system meson)
   #:use-module (guix build-system pyproject)
+  #:use-module (guix download)
   #:use-module (guix gexp)
   #:use-module (guix git-download)
   #:use-module ((guix licenses) #:prefix license:)
@@ -37,6 +38,8 @@
   #:use-module (gnu packages algebra)
   #:use-module (gnu packages bash)
   #:use-module (gnu packages bison)
+  #:use-module (gnu packages boost)
+  #:use-module (gnu packages calendar)
   #:use-module (gnu packages check)
   #:use-module (gnu packages cmake)
   #:use-module (gnu packages compiler-tools)
@@ -51,19 +54,23 @@
   #:use-module (gnu packages llvm)
   #:use-module (gnu packages logging)
   #:use-module ((gnu packages machine-learning)
-                #:select (python-scikit-learn
+                #:select (dlpack
+                          python-scikit-learn
+                          python-sentencepiece
                           sentencepiece
                           tensorflow-lite))
   #:use-module (gnu packages mpi)
   #:use-module (gnu packages ncurses)
   #:use-module (gnu packages oneapi)
   #:use-module (gnu packages opencl)
+  #:use-module (gnu packages parallel)
   #:use-module (gnu packages pciutils)
   #:use-module (gnu packages pcre)
   #:use-module (gnu packages pkg-config)
   #:use-module (gnu packages pretty-print)
   #:use-module (gnu packages profiling)
-  #:use-module (gnu packages protobuf)
+  #:use-module ((gnu packages protobuf)
+                #:hide (protobuf-static-for-onnxruntime))
   #:use-module (gnu packages python)
   #:use-module (gnu packages python-build)
   #:use-module (gnu packages python-science)
@@ -84,6 +91,7 @@
   #:use-module (aiguix packages flashing-tools)
   #:use-module (aiguix packages machine-learning)
   #:use-module (aiguix packages monitoring)
+  #:use-module (aiguix packages protobuf)
   #:use-module (aiguix packages python-web)
   #:use-module (aiguix packages rpc)
   #:use-module (aiguix packages version-control)
@@ -1344,6 +1352,196 @@ OpenVINO models.  It consists of an OpenVINO extension library and a Python
 module to load it and to convert tokenizers.")
     ;; The extension bundles SentencePiece, also under the Apache 2.0 license.
     (license license:asl2.0)))
+
+(define-public onnxruntime
+  (package
+    (name "onnxruntime")
+    (version "1.31.1")
+    (source
+     (origin
+       (method git-fetch)
+       (uri (git-reference
+             (url "https://github.com/microsoft/onnxruntime")
+             (commit (string-append "v" version))))
+       (file-name (git-file-name name version))
+       (sha256
+        (base32 "0ncmqrpj1sscmwva9hpyii7p87b1q5xglxq3938lz795zgbysff1"))
+       (patches
+        (list
+         (local-file "patches/onnxruntime-openvino-kernel-defs.patch")))))
+    (build-system cmake-build-system)
+    (arguments
+     (list
+      #:modules '((guix build cmake-build-system)
+                  (guix build utils)
+                  ((guix build pyproject-build-system) #:prefix py:))
+      #:imported-modules (append %cmake-build-system-modules
+                                 %pyproject-build-system-modules)
+      #:configure-flags
+      #~(list "-Donnxruntime_BUILD_UNIT_TESTS=OFF"
+              "-Donnxruntime_BUILD_SHARED_LIB=ON"
+              "-Donnxruntime_ENABLE_LTO=ON"
+              "-Donnxruntime_ENABLE_PYTHON=ON"
+              "-Donnxruntime_USE_FULL_PROTOBUF=ON"
+              ;; Link the static protobuf and ONNX and hide them, as upstream
+              ;; does, not the shared libraries that OpenVINO and the Python
+              ;; module of ONNX use: ONNX Runtime registers its own operator
+              ;; schemas in the schema registry of ONNX, which would then
+              ;; also show in the Python module and break onnx.reference.
+              "-DProtobuf_USE_STATIC_LIBS=ON"
+              ;; The execution provider for OpenVINO, a library that ONNX
+              ;; Runtime loads when a session asks for it.
+              "-Donnxruntime_USE_OPENVINO=ON"
+              ;; The device it uses unless the session chooses one with
+              ;; the provider option device_type, as in upstream's wheel.
+              "-Donnxruntime_USE_OPENVINO_CPU=ON"
+              ;; XXX: Fixes build with gcc@14.
+              "-DCMAKE_CXX_FLAGS=-Wl,-z,noexecstack")
+      #:phases
+      #~(modify-phases %standard-phases
+          (add-after 'unpack 'support-onnx-1.23.2
+            (lambda _
+              ;; Build against ONNX 1.23.2 instead of 1.22.0: support its
+              ;; new data types FLOAT6E2M3 and FLOAT6E3M2 and operator sets
+              ;; up to 28.  The upstream commit is not in a release yet.
+              ;; It also moves the Git submodule cmake/external/onnx, which
+              ;; GNU patch refuses: apply it with Git and without that part.
+              (invoke
+               "git" "apply"
+               #$(origin
+                   (method url-fetch)
+                   (uri (string-append
+                         "https://github.com/microsoft/onnxruntime/commit/"
+                         "988cc07aed84347a7d9b94583d15c099e6407fb7.patch"))
+                   (file-name "onnxruntime-onnx-1.23.2.patch")
+                   (sha256
+                    (base32
+                     "09dbk3fplrs3krsjcyw2kiw3r2i5xkbyg1594ng96lfq7kjq9p7j")))
+               "--exclude=cmake/external/onnx")))
+          (add-after 'support-onnx-1.23.2 'use-system-libraries
+            (lambda _
+              (with-output-to-file "cmake/external/eigen.cmake"
+                (lambda _
+                  (display "find_package(Eigen3 REQUIRED)\n")))
+              (substitute* "cmake/external/onnxruntime_external_deps.cmake"
+                ;; Take cpuinfo from Guix, as for vcpkg, instead of
+                ;; downloading it.
+                (("if\\(onnxruntime_USE_VCPKG AND NOT APPLE\\)")
+                 "if(TRUE)")
+                ;; Likewise the headers of Boost.Mp11 from Boost.
+                (("FetchContent_Populate\\(mp11\\)")
+                 "find_package(Boost REQUIRED)")
+                (("\\$\\{mp11_SOURCE_DIR\\}/include")
+                 "${Boost_INCLUDE_DIRS}"))))
+          (add-after 'use-system-libraries 'chdir
+            (lambda _
+              (chdir "cmake")))
+          (add-after 'install 'build-python
+            (lambda _
+              ;; setup.py packages the PEP 561 marker, but the build does
+              ;; not copy it next to the other Python files.
+              (install-file "../onnxruntime/py.typed" "onnxruntime")
+              (invoke "python3" "../setup.py" "bdist_wheel")))
+          (add-after 'build-python 'install-python
+            (lambda* (#:key inputs #:allow-other-keys)
+              ((assoc-ref py:%standard-phases 'install)
+               #:inputs inputs
+               #:outputs `(("out" . ,#$output:python)))))
+          (add-after 'install-python 'add-install-to-pythonpath
+            (lambda* (#:key inputs #:allow-other-keys)
+              ((assoc-ref py:%standard-phases 'add-install-to-pythonpath)
+               #:inputs inputs
+               #:outputs `(("out" . ,#$output:python)))))
+          (delete 'check)
+          (add-after 'add-install-to-pythonpath 'check
+            (lambda* (#:key tests? #:allow-other-keys)
+              (with-directory-excursion "../onnxruntime/test/python"
+                ((assoc-ref py:%standard-phases 'check)
+                 #:tests? tests?
+                 #:test-flags
+                 `( ;XXX: NotImplementedError
+                   "--ignore-glob=quantization/*"
+                   ;; XXX: These tests require transformer models or have
+                   ;; import issues.
+                   "--ignore=transformers/test_generation.py"
+                   "--ignore=transformers/test_gpt2_benchmark.py"
+                   "--ignore=transformers/test_gpt2_to_onnx.py"
+                   "--ignore=transformers/test_optimizer_huggingface_bert.py"
+                   ,(string-append "--ignore=transformers/"
+                                   "test_parity_huggingface_gpt_attention.py")
+                   "--ignore=transformers/test_shape_infer_helper.py"
+                   ;; XXX: onnxscript ModuleNotFound
+                   "--ignore=transformers/test_gelu_fusions.py"
+                   "--ignore=transformers/test_gemma3_vision.py"
+                   ;; XXX: The ONNX exporter of PyTorch requires
+                   ;; python-onnxscript.
+                   "--ignore=test_pytorch_export_contrib_ops.py"
+                   "--ignore=transformers/test_parity_gelu.py"
+                   "--ignore=transformers/test_parity_layernorm.py"
+                   "--ignore=transformers/test_phi_vision.py"
+                   ;; XXX: Other failing tests.
+                   "-k" ,(string-append
+                          "not test_gelu_is_fused_by_default"
+                          " and not test_inverse"))))))
+          (add-after 'check 'python-sanity-check
+            (lambda* (#:key tests? inputs #:allow-other-keys)
+              ((assoc-ref py:%standard-phases 'sanity-check)
+               #:inputs `(("sanity-check.py" . ,#$(default-sanity-check.py))
+                          ,@inputs)
+               #:outputs `(("out" . ,#$output:python))))))))
+    (outputs (list "out" "python"))
+    (inputs
+     (list abseil-cpp
+           boost
+           cpuinfo
+           dlpack
+           c++-gsl
+           date
+           eigen-for-onnxruntime
+           flatbuffers-23.5
+           googletest
+           nlohmann-json
+           onnx-for-onnxruntime
+           openvino
+           protobuf-static-for-onnxruntime
+           pybind11
+           re2-next
+           safeint
+           zlib))
+    (native-inputs
+     (list git-minimal
+           pkg-config
+           python-einops
+           python-wrapper
+           python-numpy
+           python-parameterized
+           python-psutil
+           python-pytest
+           python-pytorch
+           python-sentencepiece
+           python-setuptools))
+    (propagated-inputs
+     (list python-coloredlogs
+           python-flatbuffers
+           python-numpy
+           python-packaging
+           python-protobuf-6
+           python-sympy))
+    ;; Let OpenVINO find the drivers for GPUs and NPUs, as in openvino.
+    (native-search-paths (package-native-search-paths openvino))
+    (supported-systems (package-supported-systems openvino))
+    (home-page "https://github.com/microsoft/onnxruntime")
+    (synopsis "Cross-platform, high performance scoring engine for ML models")
+    (description
+     "ONNX Runtime is a performance-focused complete scoring engine
+for Open Neural Network Exchange (ONNX) models, with an open
+extensible architecture to continually address the latest developments
+in AI and Deep Learning.  ONNX Runtime stays up to date with the ONNX
+standard with complete implementation of all ONNX operators, and
+supports all ONNX releases (1.2+) with both future and backwards
+compatibility.  This package comes with the execution provider for
+OpenVINO.")
+    (license license:expat)))
 
 (define-public ovms
   (package

@@ -1,0 +1,34 @@
+Fix crashes of get_all_opkernel_def with the OpenVINO execution provider.
+
+- The factory of the OpenVINO execution provider keeps a pointer to the
+  configuration of the session options it is created with.  Here those are
+  local to a lambda, so the pointer dangles once CreateProvider reads it in
+  openvino_ep::ParseConfigOptions.  Make them static so that they live as
+  long as the factory.
+- The OpenVINO execution provider compiles whole graphs and has no kernel
+  registry: GetKernelRegistry returns a null pointer.  Skip it.
+
+--- a/onnxruntime/python/onnxruntime_pybind_schema.cc
++++ b/onnxruntime/python/onnxruntime_pybind_schema.cc
+@@ -38,8 +38,8 @@
+ #endif
+ #ifdef USE_OPENVINO
+             []() {
+-              ProviderOptions provider_options_map;
+-              SessionOptions session_options;
++              static ProviderOptions provider_options_map;
++              static SessionOptions session_options;
+               return onnxruntime::OpenVINOProviderFactoryCreator::Create(&provider_options_map, &session_options);
+             }(),
+ #endif
+@@ -89,6 +89,10 @@
+ 
+         for (const auto& f : factories) {
+           auto kernel_registry = f->CreateProvider()->GetKernelRegistry();
++          // Execution providers that compile whole graphs have none.
++          if (!kernel_registry) {
++            continue;
++          }
+           for (const auto& m : kernel_registry->GetKernelCreateMap()) {
+             result.emplace_back(*(m.second.kernel_def));
+           }
