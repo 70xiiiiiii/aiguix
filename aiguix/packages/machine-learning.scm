@@ -19,8 +19,9 @@
 ;;; Commentary:
 ;;;
 ;;; Packages that Guix has in (gnu packages machine-learning).  Packages
-;;; with the same name as in Guix are newer versions that inherit from the
-;;; Guix package, which this module refers to as guix:<name>.
+;;; with the same name as in Guix are newer versions.  Only those with
+;;; trivial changes inherit from the Guix package, which this module
+;;; refers to as guix:<name>.
 ;;;
 ;;; Code:
 
