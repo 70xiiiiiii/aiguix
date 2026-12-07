@@ -37,7 +37,7 @@
 (define-public python-huggingface-hub
   (package
     (inherit guix:python-huggingface-hub)
-    (version "1.26.1")
+    (version "1.33.0")
     (source
      (origin
        (method git-fetch)
@@ -46,7 +46,7 @@
              (commit (string-append "v" version))))
        (file-name (git-file-name "python-huggingface-hub" version))
        (sha256
-        (base32 "0n1pla6rfjf3pq79ab34074pcbmqinrbsk9s1zkj21xh1ssnj22c"))))
+        (base32 "1njbdp4mbn4p8kxaxmfkbva2hwv6m48nmgzqwv230l4l9sl79kky"))))
     (arguments
      (list
       #:test-flags
@@ -122,6 +122,7 @@
     (propagated-inputs (modify-inputs (package-propagated-inputs
                                        guix:python-huggingface-hub)
                          (delete "python-requests")
+                         (replace "python-hf-xet" python-hf-xet)
                          (prepend python-click guix:python-httpx)))
     (native-inputs (modify-inputs (package-native-inputs
                                    guix:python-huggingface-hub)
