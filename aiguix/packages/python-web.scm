@@ -26,8 +26,10 @@
 
 (define-module (aiguix packages python-web)
   #:use-module (guix packages)
+  #:use-module (guix utils)
   #:use-module (guix gexp)
   #:use-module (guix git-download)
+  #:use-module (guix build-system cargo)
   #:use-module (gnu packages nss)
   #:use-module (gnu packages python-xyz)
   #:use-module ((gnu packages python-web) #:prefix guix:))
@@ -124,3 +126,31 @@
     (native-inputs (modify-inputs (package-native-inputs
                                    guix:python-huggingface-hub)
                      (prepend nss-certs-for-test)))))
+
+(define-public python-hf-xet
+  (package
+    (inherit guix:python-hf-xet)
+    (version "1.8.0")
+    (source
+     (origin
+       (inherit (package-source guix:python-hf-xet))
+       (uri (git-reference
+             (url "https://github.com/huggingface/xet-core")
+             (commit (string-append "v" version))))
+       (file-name (git-file-name "python-hf-xet" version))
+       (sha256
+        (base32 "13x1b0wrc284p2qzybq5ms81qg5q7h1zxck5lrq92z1d8x3h3gwv"))))
+    (arguments
+     (substitute-keyword-arguments (package-arguments guix:python-hf-xet)
+       ((#:phases phases)
+        #~(modify-phases #$phases
+            (add-before 'check 'set-home
+              (lambda _
+                ;; The streaming downloads write their cache to HOME.
+                (setenv "HOME" "/tmp")))))))
+    ;; The client of the streaming downloads loads the CA certificates even
+    ;; for the local server of the tests.
+    (native-inputs (modify-inputs (package-native-inputs guix:python-hf-xet)
+                     (prepend nss-certs-for-test)))
+    (inputs (cargo-inputs 'python-hf-xet
+                          #:module '(aiguix packages rust-crates)))))
