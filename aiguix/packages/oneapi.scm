@@ -1914,7 +1914,7 @@ of Intel CPUs.")
 (define-public python-optimum-intel
   (package
     (name "python-optimum-intel")
-    (version "2.3.0")
+    (version "2.4.0")
     (source
      (origin
        (method git-fetch)
@@ -1923,7 +1923,7 @@ of Intel CPUs.")
              (commit (string-append "v" version))))
        (file-name (git-file-name name version))
        (sha256
-        (base32 "06zaqkpfrys18i5sk2mm43hzh31y6jcqb7cvfix36zfdvdynmlkq"))))
+        (base32 "1nr0lbpwj3mhk2gdlihpax6nmlv545idr906h950mjaks50ijycr"))))
     (build-system pyproject-build-system)
     (arguments
      (list
