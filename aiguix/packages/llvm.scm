@@ -249,3 +249,19 @@ development to be installed in user profiles.  This includes DPC++, as well
 as libc (headers and binaries, plus debugging symbols in the @code{debug}
 output), and Binutils.  Use it instead of @code{gcc-toolchain}, whose C++
 headers may not match the GCC that DPC++ uses.")))
+
+;; GCC gives the static data of inline functions and templates the binding
+;; STB_GNU_UNIQUE, and the dynamic linker merges such symbols across the
+;; whole process by their name, ignoring symbol versions.  When a program
+;; loads the LLVM of Mesa, for instance through OpenCV, which links to libGL,
+;; the OpenCL C compiler of Intel Graphics Compiler then uses objects of
+;; that LLVM and crashes.  Without such symbols, each LLVM keeps its own.
+(define-public llvm-for-igc
+  (hidden-package
+   (package
+     (inherit llvm-22)
+     (name "llvm-for-igc")
+     (arguments
+      (substitute-keyword-arguments (package-arguments llvm-22)
+        ((#:configure-flags flags)
+         #~(cons "-DCMAKE_CXX_FLAGS=-fno-gnu-unique" #$flags)))))))
