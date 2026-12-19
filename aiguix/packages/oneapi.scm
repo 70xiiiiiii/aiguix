@@ -89,6 +89,7 @@
   #:use-module (aiguix packages audio)
   #:use-module (aiguix packages cpp)
   #:use-module (aiguix packages flashing-tools)
+  #:use-module (aiguix packages llvm)
   #:use-module (aiguix packages machine-learning)
   #:use-module (aiguix packages monitoring)
   #:use-module (aiguix packages protobuf)
@@ -1034,12 +1035,12 @@ kernels, so most models fail to compile, among them every model with
     (arguments
      (list
       #:configure-flags
-      #~(let ((llvm #$(this-package-input "llvm"))
-              (clang #$(this-package-input "clang")))
+      #~(let ((llvm #$(this-package-input "llvm-for-igc"))
+              (clang #$(this-package-input "clang-for-igc")))
           (list
            ;; The version of LLVM that the build looks for.
            (string-append "-DPREFERRED_LLVM_VERSION="
-                          #$(package-version llvm-22))
+                          #$(package-version llvm-for-igc))
            ;; LLVM and Clang of Guix, instead of building them in-tree.
            (string-append "-DLLVM_DIR=" llvm "/lib/cmake/llvm")
            (string-append "-DClang_DIR=" clang "/lib/cmake/clang")
@@ -1082,7 +1083,7 @@ kernels, so most models fail to compile, among them every model with
                 (invoke "cmake" "--build" "."
                         "--target" "check-opencl-clang")))))))
     (native-inputs (list pkg-config python-lit))
-    (inputs (list llvm-22 clang-22 spirv-llvm-translator-22))
+    (inputs (list llvm-for-igc clang-for-igc spirv-llvm-translator-22))
     (home-page "https://github.com/intel/opencl-clang")
     (synopsis "OpenCL C compiler library for Intel GPUs, for LLVM 22")
     (description
