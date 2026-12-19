@@ -528,16 +528,16 @@ applications into Intel GPU machine code.")
      (list
       #:tests? #f
       #:configure-flags
-      #~(let ((clang #$(this-package-native-input "clang"))
-              (lld #$(this-package-native-input "lld"))
-              (llvm #$(this-package-native-input "llvm"))
+      #~(let ((clang #$(this-package-native-input "clang-for-igc"))
+              (lld #$(this-package-native-input "lld-for-igc"))
+              (llvm #$(this-package-native-input "llvm-for-igc"))
               (opencl-clang #$(this-package-native-input "opencl-clang"))
               (spirv-llvm-translator
                #$(this-package-native-input "spirv-llvm-translator"))
               (zlib #$(this-package-input "zlib")))
           (list "-DIGC_OPTION__LLVM_MODE=Prebuilds"
                 (string-append "-DIGC_OPTION__LLVM_PREFERRED_VERSION="
-                               #$(package-version llvm-22))
+                               #$(package-version llvm-for-igc))
                 (string-append "-DCMAKE_INSTALL_PREFIX=" #$output)
                 ;; libigc and libigdfcl link against LLVM, zlib, opencl-clang
                 ;; and the translator; CMake does not add them to the RPATH
@@ -559,7 +559,8 @@ applications into Intel GPU machine code.")
                 ;; the directory of the clang binary for the file.
                 (string-append "-DIGC_OPTION__OPENCL_HEADER_PATH="
                                clang "/lib/clang/"
-                               #$(version-major (package-version llvm-22))
+                               #$(version-major
+                                  (package-version llvm-for-igc))
                                "/include/opencl-c.h")
                 "-DCMAKE_INSTALL_LIBDIR=lib"))
       #:phases
@@ -587,11 +588,11 @@ applications into Intel GPU machine code.")
     (inputs (list libedit ncurses zlib zstd))
     (native-inputs
      (list bison
-           clang-22
+           clang-for-igc
            flex
            git-minimal
-           lld-22
-           llvm-22
+           lld-for-igc
+           llvm-for-igc
            opencl-clang-22
            pkg-config
            python
