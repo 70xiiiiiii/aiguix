@@ -238,18 +238,6 @@ programming accelerators such as GPUs in single-source C++.  It provides the
 runs kernels on Intel GPUs through Level Zero or OpenCL.")
     (license license:asl2.0)))   ;with LLVM exceptions
 
-(define-public dpcpp-toolchain
-  (package
-    (inherit (make-clang-toolchain dpcpp libomp-23))
-    (home-page "https://github.com/intel/llvm")
-    (synopsis "Complete DPC++ toolchain for SYCL development")
-    (description
-     "This package provides a complete DPC++ toolchain for SYCL, C and C++
-development to be installed in user profiles.  This includes DPC++, as well
-as libc (headers and binaries, plus debugging symbols in the @code{debug}
-output), and Binutils.  Use it instead of @code{gcc-toolchain}, whose C++
-headers may not match the GCC that DPC++ uses.")))
-
 ;; GCC gives the static data of inline functions and templates the binding
 ;; STB_GNU_UNIQUE, and the dynamic linker merges such symbols across the
 ;; whole process by their name, ignoring symbol versions.  When a program
