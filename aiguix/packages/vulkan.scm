@@ -23,10 +23,12 @@
 ;;; Code:
 
 (define-module (aiguix packages vulkan)
+  #:use-module (guix gexp)
   #:use-module (guix git-download)
   #:use-module (guix packages)
-  #:use-module (gnu packages llvm)
-  #:use-module (gnu packages vulkan))
+  #:use-module (guix utils)
+  #:use-module (gnu packages vulkan)
+  #:use-module (aiguix packages llvm))
 
 ;; Needed by Intel Graphics Compiler 2.42.6, which requires this exact major
 ;; version.
@@ -43,13 +45,16 @@
        (file-name (git-file-name "spirv-llvm-translator" version))
        (sha256
         (base32 "1xgdsn12dxx6vrncyv0ji58xm6kpa22243xrxg2gn30g6m83ll8i"))))
-    (inputs
-     (modify-inputs inputs
-       (replace "llvm" llvm-22)))
+    (arguments
+     (substitute-keyword-arguments arguments
+       ;; As in llvm-for-igc: IGC loads this library next to LLVM.
+       ((#:configure-flags flags)
+        #~(cons "-DCMAKE_CXX_FLAGS=-fno-gnu-unique" #$flags))))
+    (inputs (list llvm-for-igc))
     (native-inputs
      (modify-inputs native-inputs
-       (replace "clang" clang-22)
-       (replace "llvm" llvm-22)
+       (delete "clang" "llvm")
+       (prepend clang-for-igc llvm-for-igc)
        ;; The exact SPIRV-Headers version this package needs, as named in
        ;; spirv-headers-tag.conf.
        (replace "spirv-headers"
