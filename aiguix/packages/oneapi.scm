@@ -573,11 +573,11 @@ applications into Intel GPU machine code.")
                                 "../vc-intrinsics")))
           (add-after 'unpack 'add-spirv-tools
             (lambda _
-              (copy-recursively #$(package-source spirv-tools-for-igc)
+              (copy-recursively #$(package-source spirv-tools)
                                 "../SPIRV-Tools")))
           (add-after 'unpack 'add-spirv-headers
             (lambda _
-              (copy-recursively #$(package-source spirv-headers-1.4.357.0)
+              (copy-recursively #$(package-source spirv-headers)
                                 "../SPIRV-Headers")))
           ;; As in Guix, build in a subdirectory of the source.
           (replace 'configure
@@ -598,9 +598,9 @@ applications into Intel GPU machine code.")
            python
            python-mako
            python-pyyaml
-           spirv-headers-1.4.357.0
+           spirv-headers
            spirv-llvm-translator-22
-           spirv-tools-for-igc))
+           spirv-tools))
     (home-page "https://github.com/intel/intel-graphics-compiler")
     (synopsis "Intel Graphics Compiler for OpenCL")
     (description
