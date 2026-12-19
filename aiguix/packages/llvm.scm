@@ -265,3 +265,16 @@ headers may not match the GCC that DPC++ uses.")))
       (substitute-keyword-arguments (package-arguments llvm-22)
         ((#:configure-flags flags)
          #~(cons "-DCMAKE_CXX_FLAGS=-fno-gnu-unique" #$flags)))))))
+
+(define-public clang-for-igc
+  (let ((base ((@@ (gnu packages llvm) clang-from-llvm)
+               llvm-for-igc clang-runtime-22
+               #:tools-extra #t)))
+    (hidden-package
+     (package
+       (inherit base)
+       (name "clang-for-igc")
+       (arguments
+        (substitute-keyword-arguments (package-arguments base)
+          ((#:configure-flags flags)
+           `(cons "-DCMAKE_CXX_FLAGS=-fno-gnu-unique" ,flags))))))))
