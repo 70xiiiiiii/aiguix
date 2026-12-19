@@ -278,3 +278,14 @@ headers may not match the GCC that DPC++ uses.")))
         (substitute-keyword-arguments (package-arguments base)
           ((#:configure-flags flags)
            `(cons "-DCMAKE_CXX_FLAGS=-fno-gnu-unique" ,flags))))))))
+
+(define-public lld-for-igc
+  (hidden-package
+   (package
+     (inherit lld-22)
+     (name "lld-for-igc")
+     (arguments
+      (substitute-keyword-arguments (package-arguments lld-22)
+        ((#:configure-flags flags ''())
+         `(cons "-DCMAKE_CXX_FLAGS=-fno-gnu-unique" ,flags))))
+     (inputs (list llvm-for-igc)))))
