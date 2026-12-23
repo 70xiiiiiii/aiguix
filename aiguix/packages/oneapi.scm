@@ -57,8 +57,7 @@
                 #:select (dlpack
                           python-scikit-learn
                           python-sentencepiece
-                          sentencepiece
-                          tensorflow-lite))
+                          sentencepiece))
   #:use-module (gnu packages mpi)
   #:use-module (gnu packages ncurses)
   #:use-module (gnu packages oneapi)
@@ -96,6 +95,7 @@
   #:use-module (aiguix packages python-web)
   #:use-module (aiguix packages rpc)
   #:use-module (aiguix packages version-control)
+  #:use-module (aiguix packages video)
   #:use-module (aiguix packages vulkan)
   #:use-module (aiguix packages web))
 
@@ -1552,11 +1552,47 @@ compatibility.  This package comes with the execution provider for
 OpenVINO.")
     (license license:expat)))
 
+;; MediaPipe as OpenVINO Model Server uses it: Bazel fetches
+;; this commit and applies the diffs in third_party/mediapipe of OVMS, and
+;; a fix for the shared library of Protobuf.
+(define (ovms-mediapipe-source ovms-version)
+  (define (ovms-diff name hash)
+    (origin
+      (method url-fetch)
+      (uri (string-append "https://raw.githubusercontent.com/openvinotoolkit/"
+                          "model_server/v" ovms-version
+                          "/third_party/mediapipe/" name ".diff"))
+      (file-name (string-append "ovms-mediapipe-" name ".patch"))
+      (sha256 (base32 hash))))
+
+  (origin
+    (method git-fetch)
+    (uri (git-reference
+          (url "https://github.com/google-ai-edge/mediapipe")
+          (commit "2bce9dd15fa45f267c9e5f77086997c984a9f107")))
+    (file-name "ovms-mediapipe-checkout")
+    (sha256
+     (base32 "170ynfsjsmzvl7jnci2ysl2dpz312b4l87vw72vg7zcpqr50ijag"))
+    (patches
+     (list (ovms-diff "ovms_strip"
+                      "1zzdwv8k3h3zkwvz6vl1z6hwzbw959wfxnqm4anbzbzv3awf5rjl")
+           (ovms-diff "ovms_no_litert"
+                      "1miinahf0jjjhg45bwplrpgsfa9wra9src1w1shafnll6dqxjkrq")
+           (ovms-diff "ovms_calculator_graph_visibility"
+                      "19scf9ijhbczc00brq66v16apzj06dnf58b9y3mnjflknhmpdcva")
+           (ovms-diff "ovms_constinit_definition"
+                      "0q3hl4xbfi77x0fyh00kfpq3d6p08d1h25jawqnf79q3mlnzr48x")
+           (ovms-diff "ovms_msvc_api3_calculator_context"
+                      "01hkhcmbhpcjr3wmv60vvgd7hdhq084q15l8k261qr8jqmsxw0l9")
+           (ovms-diff "ovms_plugin_type_identity"
+                      "1r6icxhg3vgk7kd8qx94w12gzjgx3q13l5mwq5xfanz92gwlay14")
+           (local-file "patches/ovms-mediapipe-shared-protobuf.patch")))))
+
 (define-public ovms
   (package
     (name "ovms")
     ;; Keep in sync with the version of openvino.
-    (version "2026.4.1")
+    (version "2026.5.1")
     (source
      (origin
        (method git-fetch)
@@ -1565,67 +1601,75 @@ OpenVINO.")
              (commit (string-append "v" version))))
        (file-name (git-file-name name version))
        (sha256
-        (base32 "0gy0p0ysvw7ii276m5c1s0x3s36f9bv3xh9d8qj36jqj7q5ynyn2"))
-       (patches
-        (list (local-file "patches/ovms-protobuf-6.patch")
-              (local-file "patches/ovms-optional-tftensor.patch")))
+        (base32 "1al4wjv45jhqziifsncr36kbbnb09l1vw87xmc3vw7gmjkahkp1f"))
        (modules '((guix build utils)))
        (snippet
         #~(begin
-            ;; OVMS' fork of MediaPipe, which Bazel fetches.  The CMake
-            ;; file builds its framework and core calculators from
-            ;; mediapipe/.
+            ;; The CMake file builds the framework and the calculators of
+            ;; MediaPipe that OVMS uses from mediapipe/.
+            (copy-recursively #$(ovms-mediapipe-source version)
+                              "mediapipe")
+            ;; The OpenVINO inference calculators implement the interface
+            ;; of the adapters of OpenVINO Model API, a header that Bazel
+            ;; takes from this commit.
             (copy-recursively
-             #$(origin
-                 (method git-fetch)
-                 (uri (git-reference
-                       (url "https://github.com/openvinotoolkit/mediapipe")
-                       (commit "12e8d511cfbc5f471c498278a65a02dd250963e8")))
-                 (file-name "ovms-mediapipe-checkout")
-                 (sha256
-                  (base32
-                   "05zlwlpa5wz3sw1c02pgl9vhiwp68pday71glm2xldp1ykzry379"))
-                 (patches
-                  (list (local-file
-                         "patches/ovms-mediapipe-protobuf-6.patch"))))
-             "mediapipe")))))
+             (string-append
+              #$(origin
+                  (method git-fetch)
+                  (uri (git-reference
+                        (url "https://github.com/openvinotoolkit/model_api")
+                        (commit "59685a8839176109ad677320228e2ee3ff94c788")))
+                  (file-name "ovms-model-api-checkout")
+                  (sha256
+                   (base32
+                    "17ydm54zqkzyisqa08x7xzygcrw1zcj00rl3ia76dmqc00nvisxh")))
+              "/src/cpp/adapters/include")
+             "model_api/include")))))
     (build-system cmake-build-system)
     (arguments
      (list
       #:build-type "Release"
+      #:modules '((guix build cmake-build-system)
+                  (guix build utils)
+                  (ice-9 textual-ports)
+                  (srfi srfi-1)
+                  (srfi srfi-26))
       #:phases
       #~(modify-phases %standard-phases
           (add-after 'unpack 'add-cmake-build
             ;; Upstream builds with Bazel, which Guix lacks; this CMake
-            ;; file replaces it.  It builds with Python, as upstream does,
-            ;; for Python nodes in MediaPipe graphs and chat templates
-            ;; rendered with Jinja2.  It builds without cloud support
-            ;; (CLOUD_DISABLE=1).
+            ;; file replaces it.  It builds the executable and the plugins
+            ;; that upstream builds for Linux, with the targets that
+            ;; bazel-targets.py reads from the BUILD files.  It builds with
+            ;; Python, as upstream does, for Python nodes in MediaPipe
+            ;; graphs and chat templates rendered with Jinja2, and without
+            ;; cloud support (CLOUD_DISABLE=1).
             (lambda _
               (copy-file #$(local-file "../../aux-files/ovms/CMakeLists.txt")
-                         "CMakeLists.txt")))
+                         "CMakeLists.txt")
+              (copy-file #$(local-file
+                            "../../aux-files/ovms/bazel-targets.py")
+                         "bazel-targets.py")))
           (add-after 'unpack 'adjust-mediapipe
             (lambda _
-              ;; It uses std::mutex, whose header the headers of Protobuf 3
-              ;; included, but those of Protobuf 6 do not.
-              (substitute* "mediapipe/mediapipe/framework/deps/re2.h"
-                (("^#include <regex>" all)
-                 (string-append "#include <mutex>\n" all)))))
+              ;; This header includes absl/status/status_macros.h, which is
+              ;; newer than the Abseil of Guix.  Its macros are those that
+              ;; the MediaPipe header in deps/ defines, which replaces them
+              ;; anyway (see ovms_strip.diff); include that one instead.
+              (substitute* "mediapipe/mediapipe/framework/port/status_macros.h"
+                (("\"absl/status/status_macros\\.h\"")
+                 "\"mediapipe/framework/deps/status_macros.h\""))))
           (add-after 'unpack 'adjust-sources
             (lambda _
               (with-directory-excursion "src"
                 ;; Upstream's Dockerfile fills these in with sed.
-                (substitute* "version.hpp"
+                (substitute* "version.cpp"
                   (("REPLACE_PROJECT_VERSION") #$version)
                   (("REPLACE_BAZEL_BUILD_FLAGS") "none (CMake build)"))
                 ;; It uses stat, whose header Bazel provided indirectly.
                 (substitute* "schema.cpp"
                   (("^#include <utility>" all)
-                   (string-append all "\n#include <sys/stat.h>")))
-                ;; An unused header of model_api, which is not packaged.
-                (substitute* '("embeddings/embeddings_calculator_ov.cc"
-                               "rerank/rerank_calculator_ov.cc")
-                  (("^#include <adapters/inference_adapter.h>") "")))))
+                   (string-append all "\n#include <sys/stat.h>"))))))
           (add-after 'adjust-sources 'locate-tokenizers
             (lambda _
               ;; OVMS loads the extension of openvino-tokenizers, which
@@ -1660,13 +1704,66 @@ OpenVINO.")
                           (list #$output
                                 #$(this-package-input "python-jinja2")
                                 #$(this-package-input
-                                   "python-markupsafe")))))))))))
+                                   "python-markupsafe"))))))))
+          (add-after 'wrap-python 'check-plugins
+            ;; ovms loads the MediaPipe runtime and its plugins from lib/
+            ;; with dlopen, and serves on without those it cannot load.
+            ;; Start the installed ovms with a graph that needs the OpenCV
+            ;; plugin and wait until it loaded the plugins and the graph.
+            (lambda* (#:key tests? #:allow-other-keys)
+              (when tests?
+                (mkdir-p "check/opencv")
+                (with-output-to-file "check/opencv/graph.pbtxt"
+                  (lambda ()
+                    (display "input_stream: \"in\"
+output_stream: \"out\"
+node {
+  calculator: \"ColorConvertCalculator\"
+  input_stream: \"RGB_IN:in\"
+  output_stream: \"GRAY_OUT:out\"
+}
+")))
+                (with-output-to-file "check/config.json"
+                  (lambda ()
+                    (display "{\"model_config_list\": [],
+ \"mediapipe_config_list\":
+ [{\"name\": \"opencv\", \"graph_path\": \"graph.pbtxt\"}]}")))
+                (let* ((log (open-output-file "check/ovms.log"))
+                       (pid (spawn (string-append #$output "/bin/ovms")
+                                   '("ovms" "--rest_port" "7777"
+                                     "--config_path" "check/config.json"
+                                     "--log_level" "TRACE")
+                                   #:output log #:error log))
+                       (expected
+                        '("Loaded MediaPipe runtime"
+                          "LLM calculators plugin loaded"
+                          "Python calculators plugin loaded"
+                          "OpenCV calculators plugin loaded"
+                          "opencv state changed to: AVAILABLE"))
+                       (ready?
+                        (lambda ()
+                          (let ((text (call-with-input-file "check/ovms.log"
+                                        get-string-all)))
+                            (every (cut string-contains text <>)
+                                   expected)))))
+                  (let loop ((seconds 120))
+                    (cond ((ready?)
+                           (kill pid SIGTERM)
+                           (waitpid pid))
+                          ((or (zero? seconds)
+                               (not (zero? (car (waitpid pid WNOHANG)))))
+                           (false-if-exception (kill pid SIGKILL))
+                           (display (call-with-input-file "check/ovms.log"
+                                      get-string-all))
+                           (error "ovms did not load its plugins"))
+                          (else
+                           (sleep 1)
+                           (loop (- seconds 1))))))))))))
     (native-inputs (list pkg-config pybind11))
     (inputs (list abseil-cpp
                   bash-minimal
                   brotli
                   c-ares
-                  cpp-httplib
                   curl
                   cxxopts
                   dr-libs
@@ -1678,12 +1775,14 @@ OpenVINO.")
                   grpc
                   libgit2-for-ovms
                   libva
+                  minimp4-for-ovms
                   minitrace
                   nlohmann-json
                   opencl-clhpp
                   opencl-headers
                   opencl-icd-loader
                   opencv
+                  openh264
                   openssl
                   openvino
                   openvino-genai
@@ -1698,7 +1797,6 @@ OpenVINO.")
                   spdlog
                   stb-image
                   stb-image-write
-                  tensorflow-lite
                   (list util-linux "lib")
                   zlib))
     ;; openvino loads the GPU and NPU drivers, but ovms does not propagate it.

@@ -1,0 +1,29 @@
+Build MediaPipe with the shared library of Protobuf.
+
+internal::GetAnyFieldDescriptors is not exported by the shared
+libprotobuf, as Bazel builds Protobuf into MediaPipe.  Define it here,
+with the same checks: the message is a google.protobuf.Any with a string
+field 1 (type_url) and a bytes field 2 (value).
+
+--- a/mediapipe/framework/tool/template_parser.cc
++++ b/mediapipe/framework/tool/template_parser.cc
+@@ -95,7 +95,18 @@
+ }  // namespace io
+ 
+ namespace internal {
+-using proto_ns::internal::GetAnyFieldDescriptors;
++inline bool GetAnyFieldDescriptors(const proto_ns::Message& message,
++                                   const proto_ns::FieldDescriptor** type_url,
++                                   const proto_ns::FieldDescriptor** value) {
++  const proto_ns::Descriptor* descriptor = message.GetDescriptor();
++  if (descriptor->full_name() != "google.protobuf.Any") return false;
++  *type_url = descriptor->FindFieldByNumber(1);
++  *value = descriptor->FindFieldByNumber(2);
++  return *type_url != nullptr &&
++         (*type_url)->type() == proto_ns::FieldDescriptor::TYPE_STRING &&
++         *value != nullptr &&
++         (*value)->type() == proto_ns::FieldDescriptor::TYPE_BYTES;
++}
+ using proto_ns::internal::kTypeGoogleApisComPrefix;
+ using proto_ns::internal::kTypeGoogleProdComPrefix;
+ using proto_ns::internal::WireFormatLite;
