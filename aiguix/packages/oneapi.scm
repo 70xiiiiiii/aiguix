@@ -1113,7 +1113,7 @@ kernels of applications.  This variant is built against LLVM 22.")
   (package
     (name "openvino-genai")
     ;; Keep in sync with the version of openvino.
-    (version "2026.4.1.0")
+    (version "2026.5.1.0")
     (source
      (origin
        (method git-fetch)
@@ -1122,7 +1122,7 @@ kernels of applications.  This variant is built against LLVM 22.")
              (commit version)))
        (file-name (git-file-name name version))
        (sha256
-        (base32 "1dzxv2c1lnsrsh0rpb2ab8dx1i0s8pazn7wpv3dgh33p35qg61rn"))))
+        (base32 "1mm3rgjsyiwq5ncs952xmz2lj8xg3bsq5v9fv4n5mx04r8f05c1s"))))
     (build-system cmake-build-system)
     (arguments
      (list
