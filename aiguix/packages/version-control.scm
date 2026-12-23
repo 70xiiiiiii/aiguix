@@ -55,12 +55,12 @@
                   (method url-fetch)
                   (uri (string-append
                         "https://raw.githubusercontent.com/openvinotoolkit/"
-                        "model_server/v2026.4.1/third_party/libgit2/"
+                        "model_server/v2026.5.1/third_party/libgit2/"
                         "lfs.patch"))
                   (file-name "libgit2-for-ovms-lfs.patch")
                   (sha256
                    (base32
-                    "0g6ansl2jqvv0ky20i3w8w7bwmch2qgwkznq9id41mjsywl1jp4z")))
+                    "103ryp65q4r1rg2dg7zcripypg0zk12kkj3kb9zr1d84xsacwhkz")))
                 (search-patches "libgit2-proxy-reconnection.patch")))
          (modules '((guix build utils)))
          (snippet
