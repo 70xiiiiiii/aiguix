@@ -1530,7 +1530,7 @@ graphics cards for the XLibre X server.")
 (define-public xlibre-video-xgi
   (package
     (name "xlibre-video-xgi")
-    (version "25.0.0")
+    (version "25.0.2")
     (source
      (origin
        (method git-fetch)
@@ -1539,7 +1539,7 @@ graphics cards for the XLibre X server.")
              (commit (string-append "xlibre-xf86-video-xgi-" version))))
        (file-name (git-file-name name version))
        (sha256
-        (base32 "0218rp9incivi85p62y7zd91kdhycl85p73lz7prmrkp2ncim055"))))
+        (base32 "0bmxndq8zpkq4x6x3ravj18dnj8k4lagndx8b3qvi5mw7r65j865"))))
     (build-system gnu-build-system)
     (arguments
      (list
