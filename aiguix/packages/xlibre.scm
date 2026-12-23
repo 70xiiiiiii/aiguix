@@ -860,7 +860,7 @@ the XLibre X server.")
 (define-public xlibre-video-intel
   (package
     (name "xlibre-video-intel")
-    (version "25.0.2")
+    (version "25.0.3")
     (source
      (origin
        (method git-fetch)
@@ -869,7 +869,7 @@ the XLibre X server.")
              (commit (string-append "xlibre-xf86-video-intel-" version))))
        (file-name (git-file-name name version))
        (sha256
-        (base32 "0b8llgwl9w4j13qcwyj6zp0i2wdwzzsbrw57fzvmn55ms0l3ixf0"))))
+        (base32 "08pp8frfzji0xkr1bkk2vyv0xylw23gj3zirzjim3k43k1wlngfc"))))
     (build-system gnu-build-system)
     (arguments
      (list
