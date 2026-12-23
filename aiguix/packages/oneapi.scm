@@ -732,13 +732,13 @@ npu)} to the @code{operating-system} configuration.")
 
 (define-public npu-compiler
   ;; Upstream tags only releases of the NPU driver.  This commit on the
-  ;; branch develop, titled "2026.4.1 Content", is the source for
-  ;; OpenVINO 2026.4.1, the version of openvino.
-  (let ((commit "37a2ec119255903a3a6066dbe02c91b563dfc44c")
+  ;; branch develop, titled "2026.5.1 Update Content", is the source
+  ;; for OpenVINO 2026.5.1, the version of openvino.
+  (let ((commit "2504676f126743605ce9551f23d108775e32e262")
         (revision "0"))
     (package
       (name "npu-compiler")
-      (version (git-version "2026.4.1" revision commit))
+      (version (git-version "2026.5.1" revision commit))
       (source
        (origin
          (method git-fetch)
@@ -747,7 +747,7 @@ npu)} to the @code{operating-system} configuration.")
                (commit commit)))
          (file-name (git-file-name name version))
          (sha256
-          (base32 "0kq7nb9g1ggxk2blgmgbxa4m5qbpf4d9xhslp2fvjzg58wd23qbx"))
+          (base32 "0js64mqz9r7x6x9p2gab2g29r9k94kj8g3caqi52vh76rbyhy4di"))
          (modules '((guix build utils)))
          (snippet
           ;; git-fetch gets only the Git LFS pointers of the prebuilt SHAVE
@@ -854,22 +854,13 @@ npu)} to the @code{operating-system} configuration.")
               (lambda* (#:key inputs #:allow-other-keys)
                 ;; The VM runtime calls the Level Zero loader and links to
                 ;; it as openvino::ze_loader, which the developer package
-                ;; of OpenVINO 2026.4.1 does not have.  Define it with the
-                ;; loader that openvino uses.  The VM runtime also includes
-                ;; headers of openvino_zero_loader, which the developer
-                ;; package installs one directory below the one that the
-                ;; target names; add that directory.
+                ;; of OpenVINO 2026.5.1 does not have.  Define it with the
+                ;; loader that openvino uses.
                 (let ((ze-loader (search-input-file inputs
                                                     "lib/libze_loader.so")))
                   (substitute* "CMakeLists.txt"
                     (("^# Ensure output directory is available" all)
                      (string-append
-                      "get_target_property(zero_loader_includes"
-                      " openvino::openvino_zero_loader"
-                      " INTERFACE_INCLUDE_DIRECTORIES)\n"
-                      "set_property(TARGET openvino::openvino_zero_loader"
-                      " APPEND PROPERTY INTERFACE_INCLUDE_DIRECTORIES"
-                      " \"${zero_loader_includes}/include\")\n"
                       "add_library(openvino::ze_loader SHARED IMPORTED"
                       " GLOBAL)\n"
                       "get_target_property(ze_includes"
@@ -988,20 +979,20 @@ npu)} to the @code{operating-system} configuration.")
                (uri (git-reference
                      (url
                       "https://github.com/openvinotoolkit/npu_compiler_elf")
-                     (commit "edbd3b0dbb6f51f4f6c18aba3b26d4c20b1a5964")))
+                     (commit "5f0cf383811c2481fac8799b31bbe88d83e1562d")))
                (file-name "npu-compiler-elf")
                (sha256
                 (base32
-                 "1i2gzb5rp9k5qqs651n1nk64qa8h1d3kylb0nqahid5iw5ryx0fq")))
+                 "02n7h73an61an7j3z7n9540d7jmzswg5adx5w5sybfplm2wibj5h")))
              (origin
                (method git-fetch)
                (uri (git-reference
                      (url "https://github.com/intel/npu-nn-cost-model")
-                     (commit "6b89f4285cf17c9bcc763e5b320c996612cf7a87")))
+                     (commit "13b2a659a49522738c2b5ca7ab77abe485f73b16")))
                (file-name "npu-nn-cost-model")
                (sha256
                 (base32
-                 "01p6m45hcn5sp4352my3f07idi9hz00wmxb1klfh02fa4mkwhjgm")))
+                 "1hxcybaw5hb4gd5jlrxnf297j28rb904p5bfm7x6xf6wfbxygnlv")))
              python-minimal))
       (inputs
        (list flatbuffers
