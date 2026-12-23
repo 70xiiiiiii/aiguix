@@ -40,7 +40,7 @@
        (method git-fetch/lfs)
        (file-name (git-file-name name (package-version npu-compiler)))
        (sha256
-        (base32 "1f45ihv6525rw04m6n3csl7312ylkbaf03vhiqwzrn8ikvv4yvjl"))
+        (base32 "0zzfz7dprbgnczpcviz1ilrsvqhiychq1m061wi3pl33ih188bpn"))
        (snippet #f)))
     (synopsis "Compiler for the NPU of Intel CPUs, with SHAVE kernels")
     (description
