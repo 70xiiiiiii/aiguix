@@ -117,7 +117,7 @@
 
 (define-public level-zero-npu-extensions
   ;; There are no releases; this is the commit that the NPU plugin of
-  ;; OpenVINO 2026.4.1 uses.
+  ;; OpenVINO 2026.5.1 uses.
   (let ((commit "b11dc98b48f9f0dbb8c3b44f73b42f295a32097f")
         (revision "0"))
     (package
@@ -155,7 +155,7 @@ and the NPU compiler are built against them.")
 (define-public openvino
   (package
     (name "openvino")
-    (version "2026.4.1")
+    (version "2026.5.1")
     (source
      (origin
        (method git-fetch)
@@ -164,7 +164,7 @@ and the NPU compiler are built against them.")
              (commit version)))
        (file-name (git-file-name name version))
        (sha256
-        (base32 "0cfgzi6wi04bsnxzzpzs8jhbix7rjqjaahn415vzr2kxzc6inr72"))
+        (base32 "1jwv07qi79qsxzwjq68vhvay9x1ny8bpnssa1npw6hapy8mcxa8v"))
        (modules '((guix build utils)))
        (snippet
         #~(begin
@@ -192,11 +192,11 @@ and the NPU compiler are built against them.")
                  (method git-fetch)
                  (uri (git-reference
                        (url "https://github.com/openvinotoolkit/oneDNN")
-                       (commit "1289c3b65dd6a119a5ed12a816517d9c3a21d81b")))
+                       (commit "12bc410b707814ea1e9082094cb2e930c9e6c319")))
                  (file-name "openvino-onednn-cpu-checkout")
                  (sha256
                   (base32
-                   "0gs6ijjcb4nhp84xjzj00aj3ccca3ak153bkxqp0m50rpw8zx3i3")))
+                   "1ny2gr4rw5pjna5gx5s1a5ai20a63dlb1f8sknx1yzd5s3i4gzfg")))
              "src/plugins/intel_cpu/thirdparty/onednn"
              '("gtest" "level_zero" "mdapi" "ngen" "opencl"
                "xbyak_aarch64" "xbyak_riscv"))
@@ -210,11 +210,11 @@ and the NPU compiler are built against them.")
                  (method git-fetch)
                  (uri (git-reference
                        (url "https://github.com/oneapi-src/oneDNN")
-                       (commit "a3d459721b72c3a9d2685b46c03dafee7af0f25c")))
+                       (commit "ea401d0eac9f4b7abb2fc52a38eb59bc17fe6067")))
                  (file-name "openvino-onednn-gpu-checkout")
                  (sha256
                   (base32
-                   "1x2qlcwrvwrx2r64093qdhhma9vcbzrd3kx0izlmyhk6wpbrs1bw")))
+                   "0v6a6c731ams0mgdgj0c68v313ck73hzd2lx8205j9077zjs70ws")))
              "src/plugins/intel_gpu/thirdparty/onednn_gpu"
              '("gtest" "xbyak_aarch64" "xbyak_riscv"))
 
@@ -230,7 +230,21 @@ and the NPU compiler are built against them.")
                  (sha256
                   (base32
                    "0579j55y31frqfmc527cbflqadpfc2jbs4hqypq4kh3p854r1i8b")))
-             "src/plugins/intel_cpu/thirdparty/mlas")))))
+             "src/plugins/intel_cpu/thirdparty/mlas")
+
+            ;; TernOCL, OpenCL kernels for weights of two bits, which has no
+            ;; releases.  The GPU plugin embeds four of its files as strings.
+            (copy-recursively
+             #$(origin
+                 (method git-fetch)
+                 (uri (git-reference
+                       (url "https://github.com/libxsmm/TernOCL")
+                       (commit "43ce83e1cdec77ecf83bf5680b1d4393d1b1e7e6")))
+                 (file-name "openvino-ternocl-checkout")
+                 (sha256
+                  (base32
+                   "1klzn4cpiasj2nc6jy3jhaw14fsyq5k4rilwz0l2vdv5bf58gwli")))
+             "src/plugins/intel_gpu/thirdparty/TernOCL")))))
     (build-system cmake-build-system)
     (outputs '("out" "developer"))
     (arguments
@@ -346,12 +360,13 @@ and the NPU compiler are built against them.")
                 (("libpath \\+= LIB_ZE_LOADER_SUFFIX;") ""))))
           (add-after 'unpack 'accept-protobuf-6
             (lambda _
-              ;; OpenVINO accepts protobuf >= 5.26 and < 7, but the CMake
-              ;; package file of protobuf 6 rejects any request whose major
-              ;; version is not 6, so ask for 6 explicitly.
+              ;; OpenVINO requires protobuf release 26 or newer and checks
+              ;; the minor component of the version, as in 6.31.1.  The
+              ;; CMake package of protobuf 6 gives the release number as
+              ;; the major component instead, 31.1.0; check that.
               (substitute* "thirdparty/dependencies.cmake"
-                (("find_package\\(Protobuf 5\\.26\\.0 QUIET CONFIG\\)")
-                 "find_package(Protobuf 6 QUIET CONFIG)"))))
+                (("if\\(Protobuf_VERSION_MINOR VERSION_LESS 26\\)")
+                 "if(Protobuf_VERSION_MAJOR VERSION_LESS 26)"))))
           (add-after 'unpack 'keep-install-rpath
             (lambda _
               ;; The layout chosen with CPACK_GENERATOR removes the
@@ -422,8 +437,9 @@ It converts models from frameworks such as TensorFlow, TensorFlow Lite and
 PyTorch into its own intermediate representation and runs them on CPUs,
 Intel GPUs and the NPU of Intel CPUs.  On the NPU, it needs
 @code{linux-npu-driver} and @code{npu-compiler} in the same profile.")
-    ;; OpenVINO and oneDNN are under the Apache 2.0 license, MLAS under Expat.
-    (license (list license:asl2.0 license:expat))))
+    ;; OpenVINO and oneDNN are under the Apache 2.0 license, MLAS under Expat,
+    ;; the kernels of TernOCL under the 3-clause BSD license.
+    (license (list license:asl2.0 license:expat license:bsd-3))))
 
 (define-public intel-compute-runtime
   (package
