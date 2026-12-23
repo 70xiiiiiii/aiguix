@@ -58,7 +58,7 @@
 (define-public xlibre-server
   (package
     (name "xlibre-server")
-    (version "25.2.3")
+    (version "25.3.0")
     (source
      (origin
        (method git-fetch)
@@ -67,7 +67,7 @@
              (commit (string-append "xlibre-xserver-" version))))
        (file-name (git-file-name name version))
        (sha256
-        (base32 "1kyr3zk9zz9j1vrhip7crsw1k6xyr2lghybcjnsnwf33j9n7g2yw"))))
+        (base32 "1vvd6vffvd7h4kv4nqx145fqrxb80dbj12kyxx3xd5q6s7l0k2s0"))))
     (build-system meson-build-system)
     (propagated-inputs
      ;; Required by xorg-server.pc, which the drivers build against.
