@@ -275,7 +275,7 @@ server.  It is used to control the pointer with a joystick device.")
 (define-public xlibre-input-libinput
   (package
     (name "xlibre-input-libinput")
-    (version "25.0.1")
+    (version "25.0.2")
     (source
      (origin
        (method git-fetch)
@@ -284,7 +284,7 @@ server.  It is used to control the pointer with a joystick device.")
              (commit (string-append "xlibre-xf86-input-libinput-" version))))
        (file-name (git-file-name name version))
        (sha256
-        (base32 "1q2k7l69ig39h4snmbvpxp1c2y32k5h3qqwzcqlnq2hckyx6fakl"))))
+        (base32 "1qmgh7ia458jwl19c70ss7gdcgyh3qfs8v0lp71jciw8l4jdyqvn"))))
     (build-system gnu-build-system)
     (arguments
      (list
