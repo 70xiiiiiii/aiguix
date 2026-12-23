@@ -585,7 +585,7 @@ the XLibre X server.")
 (define-public xlibre-video-ast
   (package
     (name "xlibre-video-ast")
-    (version "25.0.0")
+    (version "25.0.1")
     (source
      (origin
        (method git-fetch)
@@ -594,7 +594,7 @@ the XLibre X server.")
              (commit (string-append "xlibre-xf86-video-ast-" version))))
        (file-name (git-file-name name version))
        (sha256
-        (base32 "0crgz1lqrqcv78kx1psd62yzc16hjg4ajx2199q91ba65ghr80bc"))))
+        (base32 "1ljasg1dlllwaraprm5prn2zr89nx7yq0av9wd9hh1ggzyfw8qwd"))))
     (build-system gnu-build-system)
     (arguments
      (list
