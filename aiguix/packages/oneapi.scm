@@ -1265,7 +1265,7 @@ decoding, including DFlash, and comes with C++ and Python APIs.")
   (package
     (name "openvino-tokenizers")
     ;; Keep in sync with the version of openvino.
-    (version "2026.4.1.0")
+    (version "2026.5.1.0")
     (source
      (origin
        (method git-fetch)
@@ -1274,7 +1274,7 @@ decoding, including DFlash, and comes with C++ and Python APIs.")
              (commit version)))
        (file-name (git-file-name name version))
        (sha256
-        (base32 "1a5b585ay732r68kzi4j57b3azaw5dr7c805j0sjy060jgdxcr6n"))))
+        (base32 "1d6xp16xhxv9pb2wks2l92p7vn38iv00p2krg9w2ma13bfm8gcxs"))))
     (build-system cmake-build-system)
     (arguments
      (list
