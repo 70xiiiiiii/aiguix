@@ -475,7 +475,7 @@ server.")
 (define-public xlibre-video-amdgpu
   (package
     (name "xlibre-video-amdgpu")
-    (version "25.1.2")
+    (version "25.1.3")
     (source
      (origin
        (method git-fetch)
@@ -484,7 +484,7 @@ server.")
              (commit (string-append "xlibre-xf86-video-amdgpu-" version))))
        (file-name (git-file-name name version))
        (sha256
-        (base32 "1gxanj05miim1mrdplrpf6kbicsjyf839hzjl1clamcpsq0bypgz"))))
+        (base32 "0cy0v396gklnfdf7fdm2ry6mlx387k0g81lh9a7khg4y71sw4acl"))))
     (build-system gnu-build-system)
     (arguments
      (list
