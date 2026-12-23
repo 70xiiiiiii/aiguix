@@ -1645,10 +1645,9 @@ OpenVINO.")
             ;; graphs and chat templates rendered with Jinja2, and without
             ;; cloud support (CLOUD_DISABLE=1).
             (lambda _
-              (copy-file #$(local-file "../../aux-files/ovms/CMakeLists.txt")
+              (copy-file #$(local-file "aux-files/ovms/CMakeLists.txt")
                          "CMakeLists.txt")
-              (copy-file #$(local-file
-                            "../../aux-files/ovms/bazel-targets.py")
+              (copy-file #$(local-file "aux-files/ovms/bazel-targets.py")
                          "bazel-targets.py")))
           (add-after 'unpack 'adjust-mediapipe
             (lambda _
