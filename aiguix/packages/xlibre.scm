@@ -515,7 +515,7 @@ supported by the amdgpu kernel driver, for the XLibre X server.")
 (define-public xlibre-video-apm
   (package
     (name "xlibre-video-apm")
-    (version "25.0.0")
+    (version "25.0.1")
     (source
      (origin
        (method git-fetch)
@@ -524,7 +524,7 @@ supported by the amdgpu kernel driver, for the XLibre X server.")
              (commit (string-append "xlibre-xf86-video-apm-" version))))
        (file-name (git-file-name name version))
        (sha256
-        (base32 "1w96f6xbzvdbyynk921j530y7x88g0slf7g193pj857vqs7a5r4i"))))
+        (base32 "1kqhjcmlccayr6j1hpwpln5x3w6qw5hpvsi6da0kyi99dmykgfa9"))))
     (build-system gnu-build-system)
     (arguments
      (list
