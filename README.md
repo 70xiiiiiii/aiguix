@@ -51,6 +51,29 @@ The channel has no
 [introduction](https://guix.gnu.org/manual/en/html_node/Channel-Authentication.html)
 yet, so `guix pull` cannot authenticate its commits and will warn about it.
 
+## Tools
+
+The directory `tools` holds helpers for working on the channel.  They are
+not part of it: Guix loads only `.scm` files, and `tools` contains none.
+
+- `tools/zerrupfen.py` measures how ragged ("zerrupft") package
+  definitions are: lines that start left of their parenthesis, code in
+  multi-line strings, escaped quotes, `substitute*` clauses and lines
+  longer than 78 characters.  It prints a table, the most ragged first:
+
+  ```sh
+  guix shell python-minimal -- python3 -I tools/zerrupfen.py \
+    aiguix/packages/*.scm
+  ```
+
+  With `--lines NAME`, it shows the flagged lines of one definition and
+  why they are flagged:
+
+  ```sh
+  guix shell python-minimal -- python3 -I tools/zerrupfen.py \
+    --lines ovms aiguix/packages/oneapi.scm
+  ```
+
 ## License
 
 GPL-3.0-or-later, like GNU Guix. See [LICENSE](LICENSE).
