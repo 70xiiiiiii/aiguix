@@ -1,0 +1,35 @@
+Register the commands of each module only once.
+
+The namespace of the command modules of backends can be found more than
+once, for example both in a profile and, through the wrapper of optimum-cli,
+in the store.  Registering a command twice fails; skip modules that are
+already loaded.
+
+--- a/optimum/commands/optimum_cli.py
++++ b/optimum/commands/optimum_cli.py
+@@ -121,6 +121,9 @@
+ 
+     # Find all registration files and load the commands to register
+     commands_to_register = []
++    # The same namespace directory can be found more than once, for example
++    # in a profile and in the store; register each module once.
++    loaded_modules = set()
+     for register_path in set(commands_register_spec.submodule_search_locations):
+         register_path = Path(register_path)
+         if not register_path.is_dir():
+@@ -134,13 +137,14 @@
+                     "The namespace optimum.commands.register should never contain an __init__.py file (PEP 420). "
+                     f"However an __init__.py file was found in {register_path} which might result in import issues."
+                 )
+-            if register_file.suffix != ".py":
++            if register_file.suffix != ".py" or register_file.stem in loaded_modules:
+                 continue
+ 
+             # we only load the command register module, which should be lightweight if it keeps all its relevant imports inside the run function
+             # e.g. https://github.com/huggingface/optimum-onnx/blob/671b84f78a244594dd21cb1a8a1f7abb8961ea60/optimum/commands/export/onnx.py#L254
+             # this way we avoid loading all subpackages and their dependencies at cli startup
+             register_module = importlib.import_module(f"{commands_register_namespace}.{register_file.stem}")
++            loaded_modules.add(register_file.stem)
+             register_commands = getattr(register_module, "REGISTER_COMMANDS", [])
+             for command_idx, command in enumerate(register_commands):
+                 if isinstance(command, tuple):

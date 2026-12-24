@@ -330,7 +330,12 @@ which libraries such as Transformers use for quantized models.")
              (commit (string-append "v" version))))
        (file-name (git-file-name name version))
        (sha256
-        (base32 "15hl3xzpsiv1dv81mdp57cra29rfwbq9ax62chc5jifahk92h4rl"))))
+        (base32 "15hl3xzpsiv1dv81mdp57cra29rfwbq9ax62chc5jifahk92h4rl"))
+       ;; The command modules can be found both in a profile and, through
+       ;; the wrapper of optimum-cli, in the store; register them once.
+       (patches
+        (list (local-file
+               "patches/python-optimum-register-commands-once.patch")))))
     (build-system pyproject-build-system)
     (arguments
      (list
@@ -338,25 +343,7 @@ which libraries such as Transformers use for quantized models.")
       ;; test_register_command writes into the installed package.
       #:test-flags
       #~(list "tests/common"
-              "tests/cli/test_cli.py::TestCLI::test_env_commands")
-      #:phases
-      #~(modify-phases %standard-phases
-          (add-after 'unpack 'register-commands-once
-            (lambda _
-              ;; The namespace of the command modules of backends can be
-              ;; found both in a profile and, through the wrapper of
-              ;; optimum-cli, in the store; do not register a command twice.
-              (substitute* "optimum/commands/optimum_cli.py"
-                (("^    commands_to_register = \\[\\]" all)
-                 (string-append all "\n    loaded_modules = set()"))
-                (("if register_file\\.suffix != \"\\.py\":")
-                 (string-append "if (register_file.suffix != \".py\""
-                                " or register_file.stem in loaded_modules):"))
-                (("^( +)register_module = importlib\\.import_module.*" all
-                  indent)
-                 (string-append all indent
-                                "loaded_modules.add("
-                                "register_file.stem)\n"))))))))
+              "tests/cli/test_cli.py::TestCLI::test_env_commands")))
     (propagated-inputs (list python-huggingface-hub python-numpy
                              python-packaging python-pytorch
                              python-transformers))
