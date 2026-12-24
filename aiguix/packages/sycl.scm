@@ -481,8 +481,9 @@ It transports data through libfabric or MPI.")
                 ;; worse; the results stay correct.
                 (substitute* "src/cpu/x64/platform.cpp"
                   (("return min_cache_bytes;")
-                   "return min_cache_bytes > 0 ? min_cache_bytes
-        : get_per_core_cache_size_cpuid(level);"))))))))
+                   (string-append
+                    "return min_cache_bytes > 0 ? min_cache_bytes"
+                    " : get_per_core_cache_size_cpuid(level);")))))))))
     ;; DPC++ compiles the package, so it is a native input, as gfortran is
     ;; in Guix, although the library links to libsycl from it.
     (native-inputs
