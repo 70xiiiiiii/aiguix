@@ -23,15 +23,27 @@ humans who work with them. What the channel is for is in the
    tests pass with it.
 3. **No version variants.** Do not add `foo-1.22` next to `foo` just for
    one package. If the Guix version is too old, define the newer version
-   here by inheriting from the Guix package, and offer the update to Guix.
+   here, under the same name, as a complete definition. Inherit from the
+   Guix package only for trivial changes, such as a new version and its
+   hash. Either way, start from the Guix definition: keep its names,
+   inputs, flags and phases, and change only what the new version needs.
 4. **Change sources as Guix does.** Make small changes, such as paths,
    version checks or flags, with `substitute*` in a build phase or in the
    `snippet` of the `origin`; use a patch for real code changes that would
    become unreadable that way. Fetch a patch that upstream publishes as
    an `origin` by URL and hash instead of copying it. A build file that
    replaces the upstream build system (for example CMake instead of
-   Bazel) goes into `aux-files/<package>/`. Say why in a comment and in
-   the commit message.
+   Bazel) is an auxiliary file. Say why in a comment and in the commit
+   message.
+   Files that packages use live next to the modules, as in Guix
+   (`gnu/packages/patches/`, `gnu/packages/aux-files/`):
+   - patches in `aiguix/packages/patches/<package>-<what>.patch`;
+   - auxiliary files in `aiguix/packages/aux-files/<package>/`.
+
+   Refer to them relative to the module, without `..`:
+   `(local-file "patches/...")`, `(local-file "aux-files/<package>/...")`.
+   Never create files or directories for packages at the top level of
+   the repository.
 5. **Keep single-use things inside the package.** A source used by one
    package only is an `origin` inside it, not a separate definition.
    Avoid helper variables.
@@ -76,7 +88,7 @@ guix style -L . <package>
   exactly one `define` or `define-public`. It also carries the files that
   belong to that package, and nothing else: a new module file comes with
   its first definition, and a package comes with its patch, its file in
-  `aux-files/<package>/` and its crates.
+  `aiguix/packages/aux-files/<package>/` and its crates.
 - **Rust crates.** The crates of a Rust package live in
   `aiguix/packages/rust-crates.scm`, as in Guix. The commit that adds or
   updates the package also adds the crates it needs and its entry in
