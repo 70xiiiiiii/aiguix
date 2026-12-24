@@ -280,7 +280,11 @@ with a single function call.")
              (commit (string-append "v" version))))
        (file-name (git-file-name name version))
        (sha256
-        (base32 "1760z7wm93gyxl34l5f9aa6nxygc5aa6h3g29v9p4v63j9635h4d"))))
+        (base32 "1760z7wm93gyxl34l5f9aa6nxygc5aa6h3g29v9p4v63j9635h4d"))
+       ;; Take Gloo instead of MPI for several processes on the CPU unless
+       ;; MPI is asked for, as with the PyTorch wheels of upstream.
+       (patches (list (local-file
+                       "patches/python-accelerate-prefer-gloo.patch")))))
     (build-system pyproject-build-system)
     (arguments
      (list
@@ -289,25 +293,7 @@ with a single function call.")
              ;; DeepSpeed is not packaged.
              "--ignore=tests/deepspeed"
              ;; These tests require network access.
-             "--deselect=tests/test_cli.py::ModelEstimatorTester")
-      #:phases
-      #~(modify-phases %standard-phases
-          (add-after 'unpack 'prefer-gloo
-            (lambda _
-              ;; For several processes on the CPU, Accelerate takes MPI
-              ;; whenever PyTorch has it, as the PyTorch of Guix does,
-              ;; even if the processes are connected with Gloo, as by
-              ;; debug_launcher; gathering tensors then fails, as in the
-              ;; test test_cpu.  Take Gloo, as with the PyTorch wheels of
-              ;; upstream, unless MPI is asked for or mpirun started the
-              ;; processes.
-              (substitute* "src/accelerate/state.py"
-                (("if backend in \\(None, \"mpi\"\\) and")
-                 (string-append
-                  "if (backend == \"mpi\" or (backend is None and"
-                  " get_int_from_env([\"PMI_SIZE\","
-                  " \"OMPI_COMM_WORLD_SIZE\", \"MV2_COMM_WORLD_SIZE\"],"
-                  " 0) > 0)) and"))))))))
+             "--deselect=tests/test_cli.py::ModelEstimatorTester")))
     (propagated-inputs (list python-huggingface-hub
                              python-numpy
                              python-packaging

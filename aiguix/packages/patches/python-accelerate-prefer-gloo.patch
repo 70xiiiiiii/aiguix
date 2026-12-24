@@ -1,0 +1,22 @@
+Prefer Gloo to MPI for several processes on the CPU.
+
+Accelerate takes MPI whenever PyTorch has it, as the PyTorch of Guix does,
+even if the processes are connected with Gloo, as by debug_launcher;
+gathering tensors then fails, as in the test test_cpu.  Take Gloo, as with
+the PyTorch wheels of upstream, unless MPI is asked for or mpirun started
+the processes.
+
+--- a/src/accelerate/state.py
++++ b/src/accelerate/state.py
+@@ -807,7 +807,10 @@
+         ):
+             distributed_type = DistributedType.MULTI_CPU
+ 
+-            if backend in (None, "mpi") and torch.distributed.is_mpi_available():
++            # Take MPI only if it is asked for or mpirun started the
++            # processes, and Gloo otherwise, as with the PyTorch wheels.
++            mpi_launched = get_int_from_env(["PMI_SIZE", "OMPI_COMM_WORLD_SIZE", "MV2_COMM_WORLD_SIZE"], 0) > 0
++            if (backend == "mpi" or (backend is None and mpi_launched)) and torch.distributed.is_mpi_available():
+                 backend = "mpi"
+             else:
+                 backend = "gloo"
