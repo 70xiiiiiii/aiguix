@@ -1,0 +1,105 @@
+Build torch-xpu-ops, the XPU operators of PyTorch, with DPC++.
+
+- Use clang++, the compiler of DPC++, instead of icpx of the oneAPI
+  toolkit, and check for SYCL_LANGUAGE_VERSION, which every SYCL compiler
+  defines, instead of __INTEL_LLVM_COMPILER, which only the oneAPI
+  compilers define.
+- Drop -no-ftz: icpx flushes denormals to zero unless told otherwise;
+  Clang keeps them by default and lacks the option.
+- Since oneCCL 2022, libccl.so is the C API; the C++ API of
+  oneapi/ccl.hpp, which PyTorch uses, is libccl.so.1.
+- Take SYCL-TLA from third_party/sycl-tla of the PyTorch source, where
+  Guix puts it, instead of fetching it with FetchContent.
+
+--- a/cmake/BuildFlags.cmake
++++ b/cmake/BuildFlags.cmake
+@@ -106,7 +106,6 @@
+       set(SYCL_KERNEL_OPTIONS ${SYCL_KERNEL_OPTIONS} -fno-associative-math)
+       set(SYCL_KERNEL_OPTIONS ${SYCL_KERNEL_OPTIONS} -fno-approx-func)
+       set(SYCL_KERNEL_OPTIONS ${SYCL_KERNEL_OPTIONS} -Wno-absolute-value)
+-      set(SYCL_KERNEL_OPTIONS ${SYCL_KERNEL_OPTIONS} -no-ftz)
+     endif()
+ 
+     if(CMAKE_BUILD_TYPE MATCHES Debug)
+--- a/cmake/Modules/FindSYCL.cmake
++++ b/cmake/Modules/FindSYCL.cmake
+@@ -66,7 +66,7 @@
+   if(WIN32)
+     set(SYCL_EXECUTABLE_NAME icx)
+   else()
+-    set(SYCL_EXECUTABLE_NAME icpx)
++    set(SYCL_EXECUTABLE_NAME clang++)
+   endif()
+   find_program(SYCL_EXECUTABLE
+     NAMES ${SYCL_EXECUTABLE_NAME}
+--- a/cmake/Modules/FindSYCLToolkit.cmake
++++ b/cmake/Modules/FindSYCLToolkit.cmake
+@@ -43,7 +43,7 @@
+ if(WIN32)
+   set(SYCL_EXECUTABLE_NAME icx)
+ else()
+-  set(SYCL_EXECUTABLE_NAME icpx)
++  set(SYCL_EXECUTABLE_NAME clang++)
+ endif()
+ 
+ if(NOT SYCL_ROOT)
+@@ -223,7 +223,7 @@
+ # Create the test source file
+ set(TEST_SRC_FILE "${SYCL_CMPLR_TEST_DIR}/llvm_features.cpp")
+ set(TEST_EXE "${TEST_SRC_FILE}.exe")
+-SYCL_CMPLR_TEST_WRITE(${TEST_SRC_FILE} "__INTEL_LLVM_COMPILER")
++SYCL_CMPLR_TEST_WRITE(${TEST_SRC_FILE} "SYCL_LANGUAGE_VERSION")
+ # Build the test and create test executable
+ SYCL_CMPLR_TEST_BUILD(error ${TEST_SRC_FILE} ${TEST_EXE})
+ if(error)
+@@ -235,13 +235,13 @@
+   message(FATAL_ERROR "Can not run SYCL_CMPLR_TEST")
+ endif()
+ # Extract test output for information
+-SYCL_CMPLR_TEST_EXTRACT(${test_output} "__INTEL_LLVM_COMPILER")
++SYCL_CMPLR_TEST_EXTRACT(${test_output} "SYCL_LANGUAGE_VERSION")
+ 
+-# Check whether the value of __INTEL_LLVM_COMPILER macro was successfully extracted
+-string(COMPARE EQUAL "${__INTEL_LLVM_COMPILER}" "" nosycllang)
++# Check whether the value of SYCL_LANGUAGE_VERSION macro was successfully extracted
++string(COMPARE EQUAL "${SYCL_LANGUAGE_VERSION}" "" nosycllang)
+ if(nosycllang)
+   set(SYCLTOOLKIT_FOUND False)
+-  set(SYCL_REASON_FAILURE "Can not find __INTEL_LLVM_COMPILER}")
++  set(SYCL_REASON_FAILURE "Can not find SYCL_LANGUAGE_VERSION")
+   set(SYCL_NOT_FOUND_MESSAGE "${SYCL_REASON_FAILURE}")
+ endif()
+ 
+--- a/cmake/Modules/FindXCCL.cmake
++++ b/cmake/Modules/FindXCCL.cmake
+@@ -44,7 +44,7 @@
+ # Find XCCL library fullname.
+ find_library(
+   XCCL_LIBRARY
+-  NAMES ccl
++  NAMES libccl.so.1
+   HINTS ${XCCL_LIBRARY_DIR}
+   NO_DEFAULT_PATH
+ )
+--- a/cmake/SYCL.cmake
++++ b/cmake/SYCL.cmake
+@@ -48,7 +48,7 @@
+ 
+ # find detailed date of compiler
+ execute_process(
+-  COMMAND icpx --version
++  COMMAND clang++ --version
+   OUTPUT_VARIABLE ICX_VERSION_OUTPUT
+   OUTPUT_STRIP_TRAILING_WHITESPACE
+ )
+--- a/cmake/SYCLTLA.cmake
++++ b/cmake/SYCLTLA.cmake
+@@ -15,6 +15,8 @@
+ if(NOT __SYCLTLA_INCLUDED)
+   set(__SYCLTLA_INCLUDED TRUE)
+   include(FetchContent)
++  set(FETCHCONTENT_SOURCE_DIR_REPO-SYCL-TLA
++      ${TORCH_ROOT}/third_party/sycl-tla)
+   FetchContent_Declare(
+       repo-sycl-tla
+       GIT_REPOSITORY https://github.com/intel/sycl-tla.git

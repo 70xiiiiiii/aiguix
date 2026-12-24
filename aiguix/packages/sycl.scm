@@ -622,6 +622,11 @@ not use the GPU.")
     (source
      (origin
        (inherit (package-source python-pytorch))
+       ;; Build with DPC++ instead of the oneAPI compilers, with the
+       ;; torch-xpu-ops of the snippet and with oneDNN for SYCL.
+       (patches
+        (append (origin-patches (package-source python-pytorch))
+                (list (local-file "patches/python-pytorch-xpu-dpcpp.patch"))))
        (snippet
         #~(begin
             ;; The snippet of python-pytorch, which deletes third_party
@@ -638,7 +643,11 @@ not use the GPU.")
                  (file-name "torch-xpu-ops-for-pytorch")
                  (sha256
                   (base32
-                   "0f6izs9dpyrh6n7b1zjbm03983kyvqq8vg7xss9ipqflk4ngs78k")))
+                   "0f6izs9dpyrh6n7b1zjbm03983kyvqq8vg7xss9ipqflk4ngs78k"))
+                 ;; Build with DPC++ and with the SYCL-TLA of the snippet.
+                 (patches
+                  (list (local-file
+                         "patches/python-pytorch-xpu-ops-dpcpp.patch"))))
              "third_party/torch-xpu-ops")
             ;; SYCL-TLA, templates for matrix kernels such as flash
             ;; attention, at the tag of cmake/SYCLTLA.cmake of
@@ -658,83 +667,16 @@ not use the GPU.")
      (substitute-keyword-arguments (package-arguments python-pytorch)
        ((#:phases phases)
         #~(modify-phases #$phases
-            (add-after 'unpack 'use-torch-xpu-ops
-              (lambda _
-                ;; The build reads the commit of torch-xpu-ops from
-                ;; third_party/xpu.txt, which the snippet of python-pytorch
-                ;; deletes, and clones and checks it out with Git.  The
-                ;; snippet here provides it; skip the steps with Git.
-                (substitute* "caffe2/CMakeLists.txt"
-                  ((".*third_party/xpu\\.txt.*") "")
-                  (("if\\(NOT EXISTS .*/\\.git\"\\)") "if(FALSE)")
-                  (("COMMAND git (fetch|checkout) --quiet.*")
-                   "COMMAND true\n"))))
-            (add-after 'use-torch-xpu-ops 'use-sycl-tla
-              (lambda _
-                ;; torch-xpu-ops fetches SYCL-TLA with FetchContent; point
-                ;; it to the copy of the snippet.
-                (substitute* "third_party/torch-xpu-ops/cmake/SYCLTLA.cmake"
-                  (("^ *FetchContent_Declare\\(" all)
-                   (string-append
-                    "  set(FETCHCONTENT_SOURCE_DIR_REPO-SYCL-TLA"
-                    " ${TORCH_ROOT}/third_party/sycl-tla)\n" all)))))
-            (add-after 'use-sycl-tla 'use-dpcpp
-              (lambda _
-                ;; The build looks for icx and icpx, the compilers of the
-                ;; oneAPI toolkit; DPC++ has clang and clang++ instead.
-                (substitute* "cmake/Modules/FindSYCLToolkit.cmake"
-                  (("NAMES icx") "NAMES clang++"))
-                (with-directory-excursion "third_party/torch-xpu-ops/cmake"
-                  (substitute* '("Modules/FindSYCL.cmake"
-                                 "Modules/FindSYCLToolkit.cmake")
-                    (("set\\(SYCL_EXECUTABLE_NAME icpx\\)")
-                     "set(SYCL_EXECUTABLE_NAME clang++)"))
-                  (substitute* "SYCL.cmake"
-                    (("COMMAND icpx --version")
-                     "COMMAND clang++ --version")))
-                ;; The build parses the product version from the output of
-                ;; icx --version, which clang++ does not print; take the
-                ;; version of the SYCL implementation from sycl/version.hpp
-                ;; instead, a date that serves the same comparisons.
-                (substitute* "cmake/Modules/FindSYCLToolkit.cmake"
-                  (("^ +parse_sycl_compiler_version\\(.*")
-                   (string-append
-                    "  file(STRINGS \"${SYCL_ROOT}/include/sycl/version.hpp\""
-                    " _version REGEX \"define __SYCL_COMPILER_VERSION\")\n"
-                    "  string(REGEX MATCH \"[0-9]+\" SYCL_COMPILER_VERSION"
-                    " \"${_version}\")\n")))
-                (with-directory-excursion "third_party/torch-xpu-ops/cmake"
-                  ;; Only the compilers of oneAPI define this macro; check
-                  ;; for SYCL as such instead.
-                  (substitute* "Modules/FindSYCLToolkit.cmake"
-                    (("\"__INTEL_LLVM_COMPILER\"\\)")
-                     "\"SYCL_LANGUAGE_VERSION\")")
-                    (("\"\\$\\{__INTEL_LLVM_COMPILER\\}\" \"\"")
-                     "\"${SYCL_LANGUAGE_VERSION}\" \"\""))
-                  ;; icpx flushes denormals to zero unless told otherwise;
-                  ;; Clang keeps them by default and lacks the option.
-                  (substitute* "BuildFlags.cmake"
-                    ((".*-no-ftz\\).*") "")))))
-            (add-after 'use-dpcpp 'find-libraries
+            (add-after 'unpack 'find-opencl
               (lambda* (#:key inputs #:allow-other-keys)
                 ;; The build looks for libOpenCL next to the SYCL runtime,
                 ;; where the oneAPI toolkit has it; DPC++ has none.
                 (substitute* "cmake/Modules/FindSYCLToolkit.cmake"
                   (("HINTS \\$\\{SYCL_LIBRARY_DIR\\}" all)
-                   (string-append
-                    all " "
-                    (dirname (search-input-file inputs "lib/libOpenCL.so")))))
-                ;; Since oneCCL 2022, libccl.so is the C API; the C++ API
-                ;; of oneapi/ccl.hpp, which PyTorch uses, is libccl.so.1.
-                (substitute*
-                    "third_party/torch-xpu-ops/cmake/Modules/FindXCCL.cmake"
-                  (("NAMES ccl") "NAMES libccl.so.1"))
-                ;; oneDNN with SYCL serves both the CPU and the GPU, instead
-                ;; of a second, static oneDNN that the build would fetch.
-                (substitute* "aten/src/ATen/CMakeLists.txt"
-                  (("ATen_XPU_DEPENDENCY_LIBS xpu_mkldnn")
-                   "ATen_XPU_DEPENDENCY_LIBS DNNL::dnnl"))))
-            (add-after 'find-libraries 'provide-ocloc
+                   (string-append all " "
+                                  (dirname (search-input-file
+                                            inputs "lib/libOpenCL.so")))))))
+            (add-after 'find-opencl 'provide-ocloc
               (lambda _
                 ;; The SYCL-TLA kernels for flash attention are compiled
                 ;; ahead of time with ocloc, which intel-compute-runtime

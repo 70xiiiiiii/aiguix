@@ -1,0 +1,89 @@
+Build the XPU backend of PyTorch with DPC++ and the system's oneDNN.
+
+- Look for clang++, the compiler of DPC++, instead of icx of the oneAPI
+  toolkit, and take the compiler version from sycl/version.hpp, because
+  clang++ does not print the product version that icx does.
+- Do not clone and check out torch-xpu-ops with Git; Guix puts it into
+  third_party/torch-xpu-ops of the source.
+- Link the XPU operators against oneDNN for SYCL (DNNL::dnnl) instead of
+  a second, static oneDNN that the build would fetch.
+
+--- a/aten/src/ATen/CMakeLists.txt
++++ b/aten/src/ATen/CMakeLists.txt
+@@ -419,7 +419,7 @@
+ if(USE_XPU)
+   list(APPEND ATen_XPU_SRCS ${mkldnn_xpu_cpp})
+   list(APPEND ATen_XPU_SRCS ${native_transformers_xpu_cpp})
+-  list(APPEND ATen_XPU_DEPENDENCY_LIBS xpu_mkldnn)
++  list(APPEND ATen_XPU_DEPENDENCY_LIBS DNNL::dnnl)
+ 
+   list(APPEND ATen_XPU_DEPENDENCY_LIBS ${OCL_LIBRARY})
+   list(APPEND ATen_XPU_INCLUDE ${CMAKE_CURRENT_SOURCE_DIR}/native/mkldnn/xpu)
+--- a/caffe2/CMakeLists.txt
++++ b/caffe2/CMakeLists.txt
+@@ -1148,31 +1148,6 @@
+ 
+   # ATen XPU implementation
+   set(TORCH_XPU_OPS_DIR ${TORCH_ROOT}/third_party/torch-xpu-ops)
+-  set(TORCH_XPU_OPS_REPO_URL https://github.com/intel/torch-xpu-ops.git)
+-  file(READ "${TORCH_ROOT}/third_party/xpu.txt" TORCH_XPU_OPS_COMMIT)
+-  string(REGEX REPLACE "\n$" "" TORCH_XPU_OPS_COMMIT "${TORCH_XPU_OPS_COMMIT}")
+-  if(NOT EXISTS "${TORCH_XPU_OPS_DIR}/.git")
+-    execute_process(
+-      COMMAND git clone --quiet ${TORCH_XPU_OPS_REPO_URL} ${TORCH_XPU_OPS_DIR}
+-      RESULT_VARIABLE _exitcode)
+-    if(NOT _exitcode EQUAL 0)
+-      message(FATAL_ERROR "Fail to clone ${TORCH_XPU_OPS_REPO_URL}")
+-    endif()
+-  endif()
+-  execute_process(
+-    COMMAND git fetch --quiet
+-    WORKING_DIRECTORY ${TORCH_XPU_OPS_DIR}
+-    RESULT_VARIABLE _exitcode)
+-  if(NOT _exitcode EQUAL 0)
+-    message(FATAL_ERROR "Fail to fetch ${TORCH_XPU_OPS_REPO_URL}")
+-  endif()
+-  execute_process(
+-    COMMAND git checkout --quiet ${TORCH_XPU_OPS_COMMIT}
+-    WORKING_DIRECTORY ${TORCH_XPU_OPS_DIR}
+-    RESULT_VARIABLE _exitcode)
+-  if(NOT _exitcode EQUAL 0)
+-    message(FATAL_ERROR "Fail to checkout ${TORCH_XPU_OPS_REPO_URL} to ${TORCH_XPU_OPS_COMMIT}")
+-  endif()
+ 
+   set(TORCH_XPU_OPS_INCLUDE_DIRS
+       ${TORCH_SRC_DIR}/csrc/api
+--- a/cmake/Modules/FindSYCLToolkit.cmake
++++ b/cmake/Modules/FindSYCLToolkit.cmake
+@@ -35,24 +35,19 @@
+ # Find SYCL compiler executable.
+ find_program(
+   SYCL_COMPILER
+-  NAMES icx
++  NAMES clang++
+   PATHS "${SYCL_ROOT}"
+   PATH_SUFFIXES bin bin64
+   NO_DEFAULT_PATH
+   )
+ 
+ function(parse_sycl_compiler_version version_number)
+-  # Execute the SYCL compiler with the --version flag to match the version string.
+-  execute_process(COMMAND ${SYCL_COMPILER} --version OUTPUT_VARIABLE SYCL_VERSION_STRING)
+-  string(REGEX REPLACE "Intel\\(R\\) (.*) Compiler ([0-9]+\\.[0-9]+\\.[0-9]+) (.*)" "\\2"
+-               SYCL_VERSION_STRING_MATCH ${SYCL_VERSION_STRING})
+-  string(REPLACE "." ";" SYCL_VERSION_LIST ${SYCL_VERSION_STRING_MATCH})
+-  # Split the version number list into major, minor, and patch components.
+-  list(GET SYCL_VERSION_LIST 0 VERSION_MAJOR)
+-  list(GET SYCL_VERSION_LIST 1 VERSION_MINOR)
+-  list(GET SYCL_VERSION_LIST 2 VERSION_PATCH)
+-  # Calculate the version number in the format XXXXYYZZ, using the formula (major * 10000 + minor * 100 + patch).
+-  math(EXPR VERSION_NUMBER_MATCH "${VERSION_MAJOR} * 10000 + ${VERSION_MINOR} * 100 + ${VERSION_PATCH}")
++  # DPC++ does not print the product version of the oneAPI compilers; take
++  # the version of the SYCL implementation from sycl/version.hpp, a date
++  # that serves the same comparisons.
++  file(STRINGS "${SYCL_ROOT}/include/sycl/version.hpp" SYCL_VERSION_STRING
++       REGEX "define __SYCL_COMPILER_VERSION")
++  string(REGEX MATCH "[0-9]+" VERSION_NUMBER_MATCH "${SYCL_VERSION_STRING}")
+   set(${version_number} "${VERSION_NUMBER_MATCH}" PARENT_SCOPE)
+ endfunction()
+ 
