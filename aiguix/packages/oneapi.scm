@@ -589,11 +589,14 @@ applications into Intel GPU machine code.")
                                 "../vc-intrinsics")))
           (add-after 'unpack 'add-spirv-tools
             (lambda _
-              (copy-recursively #$(package-source spirv-tools)
+              (copy-recursively #$(package-source spirv-tools-for-igc)
                                 "../SPIRV-Tools")))
+          ;; IGC uses capabilities, such as PredicatedIOINTEL, that are
+          ;; newer than spirv-headers; take the SPIR-V headers and tools that
+          ;; Guix provides for IGC.
           (add-after 'unpack 'add-spirv-headers
             (lambda _
-              (copy-recursively #$(package-source spirv-headers)
+              (copy-recursively #$(package-source spirv-headers-1.4.357.0)
                                 "../SPIRV-Headers")))
           ;; As in Guix, build in a subdirectory of the source.
           (replace 'configure
@@ -614,9 +617,9 @@ applications into Intel GPU machine code.")
            python
            python-mako
            python-pyyaml
-           spirv-headers
+           spirv-headers-1.4.357.0
            spirv-llvm-translator-22
-           spirv-tools))
+           spirv-tools-for-igc))
     (home-page "https://github.com/intel/intel-graphics-compiler")
     (synopsis "Intel Graphics Compiler for OpenCL")
     (description
