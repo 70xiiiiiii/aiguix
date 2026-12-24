@@ -1,0 +1,86 @@
+Build oneCCL with libraries of the system instead of bundled ones.
+
+- Do not build ITT and GoogleTest from Git submodules; the tests use the
+  GoogleTest of the system, whose CMake targets are GTest::gtest and
+  GTest::gtest_main.
+- Link the shared hwloc; the system has no static library.
+- Do not install the bundled libfabric, which is removed from the source.
+
+--- a/deps/CMakeLists.txt
++++ b/deps/CMakeLists.txt
+@@ -13,19 +13,6 @@
+   endif()
+ endfunction()
+ 
+-if(ONECCL_ENABLE_ITT)
+-  require_submodule(ittapi CMakeLists.txt)
+-  add_subdirectory(ittapi EXCLUDE_FROM_ALL)
+-endif()
+-
+-# --- GoogleTest ---
+-set(INSTALL_GMOCK OFF CACHE BOOL "Don't install GoogleMock")
+-set(INSTALL_GTEST OFF CACHE BOOL "Don't install GoogleTest")
+-set(gtest_force_shared_crt OFF CACHE BOOL "Use static runtime for gtest on MSVC")
+-
+-require_submodule(googletest CMakeLists.txt)
+-add_subdirectory(googletest EXCLUDE_FROM_ALL)
+-
+ # --- Google Benchmark ---
+ set(BENCHMARK_ENABLE_TESTING  OFF CACHE BOOL "Disable Google Benchmark tests")
+ set(BENCHMARK_ENABLE_EXAMPLES OFF CACHE BOOL "Disable Google Benchmark examples")
+--- a/deps/libccl/src/CMakeLists.txt
++++ b/deps/libccl/src/CMakeLists.txt
+@@ -450,7 +450,7 @@
+      dl
+      pthread
+      ${EXTERNAL_LIBS}
+-     ${HWLOC_LIB_DIR}/libhwloc.a
++     ${HWLOC_LIB_DIR}/libhwloc.so
+      ${ITT_LIB_DIR}/libittnotify.a)
+ 
+ # MPI transport is always built; libccl dlopens libmpi.so.12 at runtime
+@@ -516,12 +516,6 @@
+ install(DIRECTORY ${PROJECT_SOURCE_DIR}/include/
+         DESTINATION ${CCL_INSTALL_INCLUDE} FILES_MATCHING REGEX ".*\\.(h|hpp)$")
+ 
+-if ("${LIBFABRIC_DIR}" STREQUAL "")
+-    # internal libfabric is used, install it into package
+-    install(DIRECTORY ${DEPS_DIR}/ofi/lib/
+-            DESTINATION ${CMAKE_INSTALL_PREFIX}/opt/mpi/libfabric/lib)
+-endif()
+-
+ if (BUNDLE_MPI)
+     file(GLOB mpi_bins "${DEPS_DIR}/mpi/bin/*")
+     install(PROGRAMS ${mpi_bins}
+--- a/tests/CMakeLists.txt
++++ b/tests/CMakeLists.txt
+@@ -1,5 +1,7 @@
+ include(CMakeParseArguments)
+ 
++find_package(GTest REQUIRED)
++
+ function(add_test_internal)
+     cmake_parse_arguments(
+         ARGS # Prefix for parsed arguments
+@@ -42,8 +44,8 @@
+     set(LIBRARIES_TO_LINK
+         oneCCL2
+         ccl_null
+-        gtest
+-        gtest_main
++        GTest::gtest
++        GTest::gtest_main
+         Threads::Threads
+     )
+ 
+@@ -131,8 +133,8 @@
+     set(LIBRARIES_TO_LINK
+         oneCCL2
+         ccl_null
+-        gtest
+-        gtest_main
++        GTest::gtest
++        GTest::gtest_main
+         MPI::MPI_CXX
+         Threads::Threads
+     )

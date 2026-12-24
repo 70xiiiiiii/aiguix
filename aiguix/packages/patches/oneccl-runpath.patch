@@ -1,0 +1,32 @@
+Let the libraries of oneCCL find each other through DT_RUNPATH.
+
+- The CPU plugin, lib/ccl/cpu/lib/libccl.so.1, links to libccl.so.2 in
+  lib/ of the installation; add that directory to its RUNPATH.
+- Use DT_RUNPATH for the CPU plugin, as everywhere in Guix, instead of
+  DT_RPATH, which upstream uses so that it wins over a GPU libccl.so.1 in
+  LD_LIBRARY_PATH.
+
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -342,7 +342,7 @@
+                     "-DBUNDLE_MPI=${ONECCL_BUNDLE_MPI}"
+                     "-DENABLE_LINKER_RUNPATH=ON"
+                 )
+-                set(SHARED_LINKER_FLAGS "-L${ONECCL2_LIB_DIR} -l:libccl.so.2 ${STATIC_INTEL_FLAG}")
++                set(SHARED_LINKER_FLAGS "-L${ONECCL2_LIB_DIR} -l:libccl.so.2 ${STATIC_INTEL_FLAG} -Wl,-rpath,${CMAKE_INSTALL_PREFIX}/lib")
+ 
+                 if(NOT "${ONECCL_LIBSTDCXX_PATH}" STREQUAL "" AND COMPILER_SUPPORTS_NOSTDLIBXX)
+                     set(SHARED_LINKER_FLAGS "${SHARED_LINKER_FLAGS} -nostdlib++ -l:${ONECCL_LIBSTDCXX_PATH}")
+--- a/plugins/legacy_cpu/CMakeLists.txt
++++ b/plugins/legacy_cpu/CMakeLists.txt
+@@ -33,10 +33,6 @@
+     INSTALL_RPATH_USE_LINK_PATH TRUE
+ )
+ 
+-# Use DT_RPATH instead of DT_RUNPATH so the CPU-only libccl.so.1 wins over a
+-# GPU libccl.so.1 found through LD_LIBRARY_PATH
+-target_link_options(ccl_legacy_cpu PRIVATE "-Wl,--disable-new-dtags")
+-
+ # Set the RPATH for the build tree if using system libccl.so
+ if(NOT "${_oneccl_root}" STREQUAL "")
+     set_target_properties(ccl_legacy_cpu PROPERTIES

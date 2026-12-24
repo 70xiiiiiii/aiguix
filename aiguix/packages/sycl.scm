@@ -331,10 +331,12 @@ such as Intel GPUs through DPC++.")
        (file-name (git-file-name name version))
        (sha256
         (base32 "0h7lndidjnxr4ivm6cr1imc9b7r4i7k7pc1i2f8rwwqvakdvzxvr"))
+       (patches (list (local-file "patches/oneccl-system-libraries.patch")
+                      (local-file "patches/oneccl-runpath.patch")))
        (modules '((guix build utils)))
        ;; oneCCL bundles prebuilt binaries of Intel MPI and libfabric, and
        ;; copies of hwloc, ITT, Level Zero, PMIx and UMF.  Remove them;
-       ;; 'use-system-libraries points the build to the inputs instead.
+       ;; the patches and 'use-system-libraries use the inputs instead.
        (snippet
         #~(with-directory-excursion "deps/libccl/deps"
             (for-each delete-file-recursively
@@ -363,65 +365,38 @@ such as Intel GPUs through DPC++.")
       #~(modify-phases %standard-phases
           (add-after 'unpack 'use-system-libraries
             (lambda* (#:key inputs #:allow-other-keys)
-              ;; ITT and GoogleTest are Git submodules, which git-fetch
-              ;; does not fetch: drop them from the build, and let the
-              ;; tests use GoogleTest from Guix, whose CMake targets are
-              ;; GTest::gtest and GTest::gtest_main.
-              (substitute* "deps/CMakeLists.txt"
-                (("^ *(require_submodule|add_subdirectory)\\((ittapi\
-|googletest).*") ""))
-              (substitute* "tests/CMakeLists.txt"
-                (("^function\\(add_test_internal\\)" all)
-                 (string-append "find_package(GTest REQUIRED)\n" all))
-                (("^( +)(gtest|gtest_main)\n" _ indentation target)
-                 (string-append indentation "GTest::" target "\n")))
-              ;; The CPU plugin, lib/ccl/cpu/lib/libccl.so.1, links to
-              ;; libccl.so.2 in lib/ of this package; add that directory
-              ;; to its RUNPATH.
-              (substitute* "CMakeLists.txt"
-                (("-l:libccl\\.so\\.2 \\$\\{STATIC_INTEL_FLAG\\}" all)
-                 (string-append all " -Wl,-rpath," #$output "/lib")))
-              ;; DT_RPATH lets the CPU libccl.so.1 win over one in
-              ;; LD_LIBRARY_PATH; use DT_RUNPATH as everywhere in Guix.
-              (substitute* "plugins/legacy_cpu/CMakeLists.txt"
-                (("\"-Wl,--disable-new-dtags\"") ""))
-              ;; The build looks for the dependencies in the directory
-              ;; that the snippet emptied; point it to the inputs.
               (with-directory-excursion "deps/libccl"
+                ;; The build looks for the dependencies in the directory
+                ;; that the snippet emptied; point it to the inputs.
                 (substitute* "CMakeLists.txt"
+                  (("\\$\\{DEPS_DIR\\}/hwloc")
+                   (dirname (dirname (search-input-file inputs
+                                                        "lib/libhwloc.so"))))
                   (("\\$\\{DEPS_DIR\\}/itt/lib64")
                    (string-append #$(this-package-input "ittapi") "/lib"))
+                  (("\\$\\{DEPS_DIR\\}/itt")
+                   #$(this-package-input "ittapi"))
                   (("\\$\\{DEPS_DIR\\}/level_zero/include")
                    (string-append #$(this-package-input "level-zero")
                                   "/include/level_zero"))
-                  (("\\$\\{DEPS_DIR\\}/(hwloc|itt|mpi|ofi|pmix|umf)"
-                    _ dependency)
-                   (assoc-ref `(("hwloc"
-                                 . ,(ungexp (this-package-input "hwloc")
-                                            "lib"))
-                                ("itt" . ,#$(this-package-input "ittapi"))
-                                ("mpi" . ,#$(this-package-input "mpich"))
-                                ("ofi" . ,#$(this-package-input "libfabric"))
-                                ("pmix" . ,#$(this-package-input "openpmix"))
-                                ("umf" . ,#$(this-package-input "umf")))
-                              dependency)))
-                (substitute* "src/CMakeLists.txt"
-                  ;; hwloc of Guix has no static library.
-                  (("libhwloc\\.a") "libhwloc.so")
-                  ;; Do not install the bundled libfabric, which the snippet
-                  ;; removed.
-                  (("if \\(\"\\$\\{LIBFABRIC_DIR\\}\" STREQUAL \"\"\\)")
-                   "if(FALSE)"))
+                  (("\\$\\{DEPS_DIR\\}/mpi")
+                   #$(this-package-input "mpich"))
+                  (("\\$\\{DEPS_DIR\\}/ofi")
+                   #$(this-package-input "libfabric"))
+                  (("\\$\\{DEPS_DIR\\}/pmix")
+                   #$(this-package-input "openpmix"))
+                  (("\\$\\{DEPS_DIR\\}/umf")
+                   #$(this-package-input "umf")))
                 ;; libccl opens these with dlopen when it starts; give it
                 ;; their file names in the store, as there is no /usr/lib.
-                (substitute* (find-files "src/common/api_wrapper"
-                                         "\\.cpp$")
-                  (("\"(libze_loader\\.so|libpmix\\.so|libmpi\\.so\\.12\
-|libfabric\\.so\\.1)\"" _ library)
-                   (string-append
-                    "\"" (search-input-file inputs
-                                            (string-append "lib/" library))
-                    "\""))))))
+                (substitute* (find-files "src/common/api_wrapper" "\\.cpp$")
+                  (((string-append "\"(libze_loader\\.so|libpmix\\.so"
+                                   "|libmpi\\.so\\.12|libfabric\\.so\\.1)\"")
+                    _ library)
+                   (string-append "\""
+                                  (search-input-file
+                                   inputs (string-append "lib/" library))
+                                  "\""))))))
           (replace 'check
             (lambda* (#:key tests? #:allow-other-keys)
               ;; The tests are registered for the CTest configuration
