@@ -1,0 +1,54 @@
+Use ittnotify of the system instead of fetching ITT.
+
+The library fetches and builds ITT with FetchContent.  Take ittnotify of the
+system instead; its internal headers, which the library uses, are not
+installed, so take them from the source of ITT, which ITTAPI_SOURCE_DIR
+names.
+
+--- a/sdk/cmake/Modules/macros.cmake
++++ b/sdk/cmake/Modules/macros.cmake
+@@ -350,39 +350,16 @@
+ 
+ macro(get_itt)
+   if (NOT TARGET ittapi::ittnotify OR NOT TARGET ittapi::headers)
+-    include(FetchContent)
+-    FetchContent_Declare(
+-      ittapi
+-      GIT_REPOSITORY https://github.com/intel/ittapi.git
+-      GIT_TAG 2369c7eb60bbe5db9f0996b0366c68c4c0950100 # v3.26.8
+-    )
+-
+-    set(ITT_API_INSTALL OFF CACHE BOOL "ITT is statically linked - avoid install" FORCE)
+-    FetchContent_MakeAvailable(ittapi)
+-
+-    target_compile_options(ittnotify PRIVATE
+-      $<$<C_COMPILER_ID:IntelLLVM>:-Wno-strict-prototypes>
+-      $<$<C_COMPILER_ID:Clang>:-Wno-strict-prototypes>
+-      $<$<C_COMPILER_ID:GNU>:-Wno-pedantic>
+-    )
+-
+-    target_compile_options(jitprofiling PRIVATE
+-      $<$<C_COMPILER_ID:IntelLLVM>:-Wno-strict-prototypes>
+-      $<$<C_COMPILER_ID:Clang>:-Wno-strict-prototypes>
+-      $<$<C_COMPILER_ID:GNU>:-Wno-pedantic>
+-    )
+-
+-    # Allow rolling back to older versions of ITT without breaking the build.
+-    # One can remove later.
+-    if (TARGET ittnotify AND NOT TARGET ittapi::ittnotify)
+-      add_library(ittapi::ittnotify ALIAS ittnotify)
+-    endif()
++    # ittnotify of the system.  It does not install the internal headers
++    # that the library uses; take them from the source of ITT, which
++    # ITTAPI_SOURCE_DIR names.
++    find_package(ittapi REQUIRED)
+ 
+     if (NOT TARGET ittapi::headers)
+       add_library(ittapi::headers INTERFACE IMPORTED)
+       set_target_properties(
+         ittapi::headers
+-        PROPERTIES INTERFACE_INCLUDE_DIRECTORIES "${ittapi_SOURCE_DIR}/include;${ittapi_SOURCE_DIR}/src/ittnotify")
++        PROPERTIES INTERFACE_INCLUDE_DIRECTORIES "${ITTAPI_SOURCE_DIR}/include;${ITTAPI_SOURCE_DIR}/src/ittnotify")
+     endif()
+   endif()
+ endmacro()

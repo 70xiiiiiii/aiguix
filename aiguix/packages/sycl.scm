@@ -513,7 +513,8 @@ as on CPUs, and includes the graph API.")))
              (commit (string-append "pti-" version))))
        (file-name (git-file-name name version))
        (sha256
-        (base32 "14nj520z4cycv78mza64bz30i3w6hga3vp82v7sbx46w5yffidi8"))))
+        (base32 "14nj520z4cycv78mza64bz30i3w6hga3vp82v7sbx46w5yffidi8"))
+       (patches (list (local-file "patches/pti-gpu-system-ittapi.patch")))))
     (build-system cmake-build-system)
     (arguments
      (list
@@ -527,28 +528,13 @@ as on CPUs, and includes the graph API.")))
          "-DPTI_BUILD_SAMPLES=OFF"
          ;; urgemm_suite, a test of the Unified Runtime of SYCL, which
          ;; needs an Intel GPU.
-         "-DPTI_BUILD_URGEMM=OFF")
+         "-DPTI_BUILD_URGEMM=OFF"
+         ;; ittnotify of Guix lacks the internal headers of ITT that the
+         ;; library uses; take them from its source.
+         (string-append "-DITTAPI_SOURCE_DIR=" #$(package-source ittapi)))
       #:phases
       #~(modify-phases %standard-phases
-          (add-after 'unpack 'use-ittapi
-            (lambda _
-              ;; The library fetches ITT with FetchContent unless the
-              ;; targets ittapi::ittnotify and ittapi::headers exist.  Take
-              ;; ittnotify of Guix, and for the headers also the internal
-              ;; ones that it uses, from the source of ITT.
-              (substitute* "sdk/cmake/Modules/macros.cmake"
-                (("if \\(NOT TARGET ittapi::ittnotify OR .*\\)")
-                 (string-append
-                  "if (NOT TARGET ittapi::headers)\n"
-                  "    find_package(ittapi REQUIRED)\n"
-                  "    add_library(ittapi::headers INTERFACE IMPORTED)\n"
-                  "    set_target_properties(ittapi::headers PROPERTIES"
-                  " INTERFACE_INCLUDE_DIRECTORIES \""
-                  #$(this-package-input "ittapi") "/include;"
-                  #$(package-source ittapi) "/src/ittnotify\")\n"
-                  "  endif()\n"
-                  "  if (FALSE)")))))
-          (add-after 'use-ittapi 'find-level-zero
+          (add-after 'unpack 'find-level-zero
             (lambda _
               ;; The library and unitrace open the Level Zero loader with
               ;; dlopen by its name alone; give its file name in the store,
