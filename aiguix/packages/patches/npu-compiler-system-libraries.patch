@@ -1,0 +1,57 @@
+Build the NPU compiler with libraries of the system.
+
+- Find ittapi before the developer package of OpenVINO, which links to it
+  but does not call find_dependency for it.
+- Define openvino::ze_loader, which the VM runtime links to and the
+  developer package does not provide, with the Level Zero loader of the
+  system.
+- Define the FlatBuffers and nlohmann-json targets that the VPUNN cost model
+  needs with those of the system, instead of letting it download them.
+
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -49,8 +49,21 @@
+     set (NPU_MONO_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/..)
+ endif()
+ 
++# The developer package of OpenVINO links to ittapi, but does not call
++# find_dependency for it.
++find_package(ittapi CONFIG REQUIRED)
+ find_package(OpenVINODeveloperPackage REQUIRED COMPONENTS Runtime Threading)
+ 
++# The VM runtime links to the Level Zero loader as openvino::ze_loader,
++# which the developer package does not provide; define it with the loader
++# of the system.
++find_library(ZE_LOADER_LIBRARY ze_loader REQUIRED)
++get_target_property(ze_includes openvino::level_zero_headers INTERFACE_INCLUDE_DIRECTORIES)
++add_library(openvino::ze_loader SHARED IMPORTED GLOBAL)
++set_target_properties(openvino::ze_loader PROPERTIES
++    IMPORTED_LOCATION "${ZE_LOADER_LIBRARY}"
++    INTERFACE_INCLUDE_DIRECTORIES "${ze_includes}")
++
+ # Ensure output directory is available
+ if(NOT CMAKE_LIBRARY_OUTPUT_DIRECTORY AND OV_LIBRARY_OUTPUT_DIRECTORY)
+     set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${OV_LIBRARY_OUTPUT_DIRECTORY})
+--- a/thirdparty/CMakeLists.txt
++++ b/thirdparty/CMakeLists.txt
+@@ -56,6 +56,20 @@
+ # nn cost model
+ #
+ 
++# The cost model needs FlatBuffers and nlohmann-json as targets of this
++# project, and downloads missing ones; define them with those of the system,
++# as the OpenVINO source tree would.
++find_package(nlohmann_json CONFIG REQUIRED)
++find_package(flatbuffers CONFIG REQUIRED)
++find_program(FLATC_EXECUTABLE flatc REQUIRED)
++add_executable(flatc IMPORTED GLOBAL)
++set_target_properties(flatc PROPERTIES IMPORTED_LOCATION "${FLATC_EXECUTABLE}")
++add_library(flatbuffers INTERFACE)
++target_link_libraries(flatbuffers INTERFACE flatbuffers::flatbuffers)
++set(flatbuffers_TARGET flatbuffers PARENT_SCOPE)
++set(flatc_TARGET flatc PARENT_SCOPE)
++set(flatc_COMMAND "${FLATC_EXECUTABLE}" PARENT_SCOPE)
++
+ set(VPUNN_BUILD_SHARED_LIB OFF CACHE BOOL "" FORCE)
+ set(VPUNN_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+ set(VPUNN_BUILD_TESTS OFF CACHE BOOL "" FORCE)

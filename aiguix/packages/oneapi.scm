@@ -751,6 +751,10 @@ npu)} to the @code{operating-system} configuration.")
          (file-name (git-file-name name version))
          (sha256
           (base32 "0js64mqz9r7x6x9p2gab2g29r9k94kj8g3caqi52vh76rbyhy4di"))
+         ;; Build with FlatBuffers, ITT, Level Zero and nlohmann-json of
+         ;; Guix.
+         (patches
+          (list (local-file "patches/npu-compiler-system-libraries.patch")))
          (modules '((guix build utils)))
          (snippet
           ;; git-fetch gets only the Git LFS pointers of the prebuilt SHAVE
@@ -820,59 +824,6 @@ npu)} to the @code{operating-system} configuration.")
                  '("thirdparty/llvm-project"
                    "thirdparty/elf"
                    "thirdparty/vpucostmodel"))))
-            (add-after 'unpack 'use-system-flatbuffers
-              (lambda* (#:key inputs #:allow-other-keys)
-                ;; The VPUNN cost model, a neural network that estimates how
-                ;; long an operation takes on the NPU, needs FlatBuffers and
-                ;; nlohmann-json as targets of the surrounding project, here
-                ;; npu_compiler itself; missing ones it downloads.  Define
-                ;; them all from the inputs before the cost model is added.
-                (let ((flatc (search-input-file inputs "bin/flatc")))
-                  (substitute* "thirdparty/CMakeLists.txt"
-                    ;; Recreate what the OpenVINO source tree provides,
-                    ;; with FlatBuffers and nlohmann-json from Guix.
-                    (("^set\\(VPUNN_BUILD_SHARED_LIB " all)
-                     (string-append
-                      "find_package(nlohmann_json CONFIG REQUIRED)\n"
-                      "find_package(flatbuffers CONFIG REQUIRED)\n"
-                      "add_executable(flatc IMPORTED GLOBAL)\n"
-                      "set_target_properties(flatc PROPERTIES"
-                      " IMPORTED_LOCATION \"" flatc "\")\n"
-                      "add_library(flatbuffers INTERFACE)\n"
-                      "target_link_libraries(flatbuffers INTERFACE"
-                      " flatbuffers::flatbuffers)\n"
-                      "set(flatbuffers_TARGET flatbuffers PARENT_SCOPE)\n"
-                      "set(flatc_TARGET flatc PARENT_SCOPE)\n"
-                      "set(flatc_COMMAND \"" flatc "\" PARENT_SCOPE)\n"
-                      all))))))
-            (add-after 'unpack 'find-openvino-dependencies
-              (lambda _
-                ;; The developer package of openvino links to ittapi, but
-                ;; does not call find_dependency for it; find it first.
-                (substitute* "CMakeLists.txt"
-                  (("^find_package\\(OpenVINODeveloperPackage" all)
-                   (string-append "find_package(ittapi CONFIG REQUIRED)\n"
-                                  all)))))
-            (add-after 'unpack 'define-ze-loader-target
-              (lambda* (#:key inputs #:allow-other-keys)
-                ;; The VM runtime calls the Level Zero loader and links to
-                ;; it as openvino::ze_loader, which the developer package
-                ;; of OpenVINO 2026.5.1 does not have.  Define it with the
-                ;; loader that openvino uses.
-                (let ((ze-loader (search-input-file inputs
-                                                    "lib/libze_loader.so")))
-                  (substitute* "CMakeLists.txt"
-                    (("^# Ensure output directory is available" all)
-                     (string-append
-                      "add_library(openvino::ze_loader SHARED IMPORTED"
-                      " GLOBAL)\n"
-                      "get_target_property(ze_includes"
-                      " openvino::level_zero_headers"
-                      " INTERFACE_INCLUDE_DIRECTORIES)\n"
-                      "set_target_properties(openvino::ze_loader PROPERTIES"
-                      " IMPORTED_LOCATION \"" ze-loader "\""
-                      " INTERFACE_INCLUDE_DIRECTORIES \"${ze_includes}\")\n"
-                      all))))))
             (add-after 'unpack 'set-commit
               (lambda _
                 ;; The compiler records its commit, which the build asks
