@@ -80,8 +80,7 @@
             ;; The static UMF of Guix uses hwloc, but its CMake targets do
             ;; not say so.
             (substitute* "unified-runtime/source/common/CMakeLists.txt"
-              (("set_target_properties\\(umf::umf PROPERTIES \
-IMPORTED_GLOBAL TRUE\\)" all)
+              (("set_target_properties\\(umf::umf PROPERTIES .*\\)" all)
                (string-append all "\n  set_property(TARGET umf::umf "
                               "APPEND PROPERTY INTERFACE_LINK_LIBRARIES "
                               "hwloc)")))))))
@@ -192,8 +191,7 @@ IMPORTED_GLOBAL TRUE\\)" all)
                      (string-append "LibStdCXXIncludePathCandidates[] = { \""
                                     gcc "/include/c++\","))
                     ;; crt1.o and friends, and libstdc++.so.
-                    (("^  Generic_GCC::AddMultiarchPaths\\(D, SysRoot, \
-OSLibDir, Paths\\);" all)
+                    (("^  Generic_GCC::AddMultiarchPaths\\(.*\\);" all)
                      (string-append
                       all "\n  addPathIfExists(D, \"" libc "/lib\", Paths);"
                       "\n  addPathIfExists(D, "
