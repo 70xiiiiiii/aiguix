@@ -1,0 +1,9 @@
+# A graph that needs the OpenCV calculators plugin of ovms: it converts an
+# RGB image to grayscale.
+input_stream: "in"
+output_stream: "out"
+node {
+  calculator: "ColorConvertCalculator"
+  input_stream: "RGB_IN:in"
+  output_stream: "GRAY_OUT:out"
+}

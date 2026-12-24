@@ -1609,7 +1609,8 @@ OpenVINO.")
               ;; newer than the Abseil of Guix.  Its macros are those that
               ;; the MediaPipe header in deps/ defines, which replaces them
               ;; anyway (see ovms_strip.diff); include that one instead.
-              (substitute* "mediapipe/mediapipe/framework/port/status_macros.h"
+              (substitute* (string-append "mediapipe/mediapipe/framework/"
+                                          "port/status_macros.h")
                 (("\"absl/status/status_macros\\.h\"")
                  "\"mediapipe/framework/deps/status_macros.h\""))))
           (add-after 'unpack 'adjust-sources
@@ -1666,21 +1667,11 @@ OpenVINO.")
             (lambda* (#:key tests? #:allow-other-keys)
               (when tests?
                 (mkdir-p "check/opencv")
-                (with-output-to-file "check/opencv/graph.pbtxt"
-                  (lambda ()
-                    (display "input_stream: \"in\"
-output_stream: \"out\"
-node {
-  calculator: \"ColorConvertCalculator\"
-  input_stream: \"RGB_IN:in\"
-  output_stream: \"GRAY_OUT:out\"
-}
-")))
-                (with-output-to-file "check/config.json"
-                  (lambda ()
-                    (display "{\"model_config_list\": [],
- \"mediapipe_config_list\":
- [{\"name\": \"opencv\", \"graph_path\": \"graph.pbtxt\"}]}")))
+                (copy-file #$(local-file "aux-files/ovms/check/config.json")
+                           "check/config.json")
+                (copy-file #$(local-file
+                              "aux-files/ovms/check/opencv/graph.pbtxt")
+                           "check/opencv/graph.pbtxt")
                 (let* ((log (open-output-file "check/ovms.log"))
                        (pid (spawn (string-append #$output "/bin/ovms")
                                    '("ovms" "--rest_port" "7777"
